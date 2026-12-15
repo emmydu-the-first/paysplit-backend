@@ -27,6 +27,7 @@ type Result struct {
 }
 
 type Provider interface {
+	Configured() bool
 	VerifyIdentity(ctx context.Context, identityType IdentityType, number string) (Result, error)
 	CheckLiveness(ctx context.Context, image string) (Result, error)
 }
