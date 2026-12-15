@@ -11,7 +11,7 @@ A Go-based fintech backend for automated salary splitting, identity verification
 - Database: Supabase PostgreSQL
 - Database driver: pgx
 - Payments: Paystack test environment
-- Identity verification: provider adapter, pending sandbox-access confirmation
+- Identity verification: Prembly sandbox for BVN, NIN, and selfie liveness
 - API contract: OpenAPI
 - Deployment: Render (planned)
 
@@ -23,6 +23,7 @@ A Go-based fintech backend for automated salary splitting, identity verification
 - PostgreSQL connection pool using pgx.
 - Configuration validation and HTTP route unit tests.
 - Authenticated split-rule creation, listing, deletion, and preview endpoints.
+- Prembly sandbox adapter for BVN/NIN verification and selfie liveness, with normalized results and explicit consent recording.
 - Deterministic split calculation using integer kobo, fixed-first allocation, percentage allocation against the post-fixed remainder, stable priority ordering, and largest-remainder rounding when percentage rules total 100%.
 - Initial SQL migrations for KYC, wallets, split rules, pay-ins, transfers, execution cycles, audit logs, and the financial ledger.
 - OpenAPI 3.1 contract for the currently implemented endpoints.
@@ -67,6 +68,7 @@ Authentication, provider integrations, ledger posting services, transfer orchest
 - Go 1.24 or later
 - Supabase project (PostgreSQL)
 - Paystack developer account with test keys
+- Prembly developer account with a sandbox secret key (test_sk_...)
 
 ## Local setup
 
@@ -87,14 +89,16 @@ Authentication, provider integrations, ledger posting services, transfer orchest
 
 4. Apply the SQL files in migrations/ in numerical order using the Supabase SQL Editor. Do not apply a migration twice unless it is explicitly written to be safely repeatable.
 
-5. Install dependencies and run tests:
+5. Add your Prembly sandbox key to PREMBLY_API_KEY in .env. Never use a live key during this assessment.
+
+6. Install dependencies and run tests:
 
    ```bash
    go mod tidy
    go test ./...
    ```
 
-6. Start the API:
+7. Start the API:
 
    ```bash
    go run ./cmd/api
@@ -111,6 +115,9 @@ The API listens on port 8080 by default.
 - POST /api/v1/split-rules - create a fixed or percentage rule.
 - DELETE /api/v1/split-rules/{id} - delete a rule.
 - POST /api/v1/split-rules/preview - preview active rules against a gross amount in kobo.
+- POST /api/v1/kyc/identity - verify a BVN or NIN; request consent is required.
+- POST /api/v1/kyc/liveness - check a selfie image; request consent is required.
+- GET /api/v1/kyc/status - report identity, liveness, and overall KYC completion.
 
 Passwords are hashed with bcrypt. Access tokens are signed with HS256 and expire after the configured JWT_ACCESS_TOKEN_TTL. Production must set its own JWT_SECRET (at least 32 characters); never use the development fallback in production.
 
@@ -143,7 +150,8 @@ The database schema uses explicit currency codes, idempotency records, and a dou
 
 - Use sandbox credentials only during this assessment.
 - Keep secrets in environment variables, never in source control.
-- Do not log authentication tokens, bank details, BVN, NIN, or other sensitive identity data.
+- Do not log authentication tokens, bank details, BVN, NIN, selfie images, or other sensitive identity data.
+- PaySplit does not persist raw BVN/NIN numbers or selfie images; it stores normalized verification status and consent metadata.
 - Verify provider webhook signatures before processing events.
 - Enforce idempotency and database transaction boundaries around financial operations.
 
