@@ -17,7 +17,7 @@ A Go-based fintech backend for salary splitting, identity verification, payment 
 - Beneficiary creation with Paystack account resolution, recipient registration, request idempotency, and safe disable behavior.
 - Deterministic split calculation in integer kobo: fixed rules are allocated first; percentage rules use the post-fixed remainder; percentage totals over 100% are rejected; largest-remainder rounding is used when percentage rules total exactly 100%.
 - Authenticated split-rule creation, listing, deletion, and preview endpoints.
-- KYC-gated transfers with wallet-balance checks, idempotency, ledger reservation, and reversal entries for failed or reversed transfers.
+- KYC-gated transfers with wallet-balance checks, idempotency, ledger reservation, reversal entries for failed or reversed transfers, and transaction history endpoints.
 - Database protections that prevent unbalanced ledger transactions from being posted and prevent mutation of posted transactions or entries.
 - GitHub Actions workflow for Go tests and static analysis.
 
@@ -159,7 +159,9 @@ A user is considered KYC-complete only after one identity verification (BVN or N
 ### Payments and transfers
 
 - `POST /api/v1/payments/payins` — initialize a Paystack test-mode pay-in; requires an `Idempotency-Key` header.
+- `GET /api/v1/payments/payins` — list recent pay-ins.
 - `POST /api/v1/transfers` — disburse to a verified beneficiary; requires KYC completion and an `Idempotency-Key` header.
+- `GET /api/v1/transfers` — list recent transfers.
 - `POST /webhooks/paystack` — public webhook endpoint. It verifies the raw request body against the `x-paystack-signature` header before processing.
 
 See `openapi/openapi.yaml` for request and response schemas.
