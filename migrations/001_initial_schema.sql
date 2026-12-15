@@ -193,31 +193,39 @@ CREATE INDEX IF NOT EXISTS webhook_events_status_received_idx
 -- Posted ledger entries are immutable. Corrections must be made with a
 -- separate reversing transaction rather than editing historical entries.
 CREATE OR REPLACE FUNCTION prevent_posted_ledger_entry_mutation()
-RETURNS TRIGGER AS $
+RETURNS TRIGGER AS $function$
 DECLARE
     current_status TEXT;
     target_transaction_id UUID;
 BEGIN
     IF TG_OP = 'DELETE' THEN
-        target_transaction_id := OLD.transaction_id;
-    ELSE
-        target_transaction_id := NEW.transaction_id;
-    END IF;
-
-    SELECT status INTO current_status
-    FROM ledger_transactions
-    WHERE id = target_transaction_id;
-
-    IF current_status IN ('posted', 'reversed') THEN
-        RAISE EXCEPTION 'entries belonging to a posted or reversed ledger transaction are immutable';
-    END IF;
-
-    IF TG_OP = 'DELETE' THEN
+        SELECT status INTO current_status
+        FROM ledger_transactions
+        WHERE id = OLD.transaction_id;
+        IF current_status IN ('posted', 'reversed') THEN
+            RAISE EXCEPTION 'entries belonging to a posted or reversed ledger transaction are immutable';
+        END IF;
         RETURN OLD;
+    ELSIF TG_OP = 'UPDATE' THEN
+        IF EXISTS (
+            SELECT 1 FROM ledger_transactions
+            WHERE id IN (OLD.transaction_id, NEW.transaction_id)
+              AND status IN ('posted', 'reversed')
+        ) THEN
+            RAISE EXCEPTION 'entries belonging to a posted or reversed ledger transaction are immutable';
+        END IF;
+        RETURN NEW;
+    ELSE
+        SELECT status INTO current_status
+        FROM ledger_transactions
+        WHERE id = NEW.transaction_id;
+        IF current_status IN ('posted', 'reversed') THEN
+            RAISE EXCEPTION 'entries belonging to a posted or reversed ledger transaction are immutable';
+        END IF;
+        RETURN NEW;
     END IF;
-    RETURN NEW;
 END;
-$ LANGUAGE plpgsql;
+$function$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS ledger_entries_immutable ON ledger_entries;
 CREATE TRIGGER ledger_entries_immutable
@@ -227,14 +235,34 @@ CREATE TRIGGER ledger_entries_immutable
 -- A ledger transaction can only be posted when it has at least two entries
 -- and total debits equal total credits in its currency.
 CREATE OR REPLACE FUNCTION validate_ledger_transaction_posting()
-RETURNS TRIGGER AS $
+RETURNS TRIGGER AS $function$
 DECLARE
     entry_count BIGINT;
     debit_total NUMERIC;
     credit_total NUMERIC;
     currency_mismatch_count BIGINT;
 BEGIN
-    IF NEW.status = 'posted' AND OLD.status <> 'posted' THEN
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.status <> 'draft' THEN
+            RAISE EXCEPTION 'ledger transactions must be created in draft status';
+        END IF;
+        RETURN NEW;
+    END IF;
+
+    IF OLD.status IN ('posted', 'reversed') THEN
+        IF OLD.status = 'posted'
+           AND NEW.status = 'reversed'
+           AND (to_jsonb(NEW) - 'status') = (to_jsonb(OLD) - 'status') THEN
+            RETURN NEW;
+        END IF;
+        RAISE EXCEPTION 'posted or reversed ledger transactions are immutable';
+    END IF;
+
+    IF NEW.status = 'reversed' THEN
+        RAISE EXCEPTION 'a draft ledger transaction cannot be reversed';
+    END IF;
+
+    IF NEW.status = 'posted' AND OLD.status = 'draft' THEN
         SELECT
             COUNT(*),
             COALESCE(SUM(amount_kobo) FILTER (WHERE direction = 'debit'), 0),
@@ -258,9 +286,9 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$ LANGUAGE plpgsql;
+$function$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS ledger_transaction_must_balance ON ledger_transactions;
 CREATE TRIGGER ledger_transaction_must_balance
-    BEFORE UPDATE OF status ON ledger_transactions
+    BEFORE INSERT OR UPDATE ON ledger_transactions
     FOR EACH ROW EXECUTE FUNCTION validate_ledger_transaction_posting();
