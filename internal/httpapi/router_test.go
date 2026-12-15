@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -16,8 +17,8 @@ func TestHealthLive(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
-	if got := response.Body.String(); got == "" || !contains(got, "paysplit-api") {
-		t.Fatalf("unexpected response body: %s", got)
+	if !strings.Contains(response.Body.String(), "paysplit-api") {
+		t.Fatalf("unexpected response body: %s", response.Body.String())
 	}
 }
 
@@ -43,21 +44,7 @@ func TestVersionedStatus(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
-	if got := response.Body.String(); !contains(got, "PaySplit API") {
-		t.Fatalf("unexpected response body: %s", got)
+	if !strings.Contains(response.Body.String(), "PaySplit API") {
+		t.Fatalf("unexpected response body: %s", response.Body.String())
 	}
-}
-
-func contains(value, fragment string) bool {
-	return len(value) >= len(fragment) && (value == fragment ||
-		len(fragment) > 0 && findSubstring(value, fragment))
-}
-
-func findSubstring(value, fragment string) bool {
-	for i := 0; i+len(fragment) <= len(value); i++ {
-		if value[i:i+len(fragment)] == fragment {
-			return true
-		}
-	}
-	return false
 }
