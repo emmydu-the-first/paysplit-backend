@@ -94,6 +94,7 @@ CREATE INDEX IF NOT EXISTS split_execution_items_cycle_idx
 CREATE TABLE IF NOT EXISTS transfers (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id),
+    wallet_id UUID NOT NULL REFERENCES wallets(id),
     beneficiary_id UUID REFERENCES beneficiaries(id),
     execution_item_id UUID REFERENCES split_execution_items(id),
     ledger_transaction_id UUID REFERENCES ledger_transactions(id),
@@ -105,6 +106,7 @@ CREATE TABLE IF NOT EXISTS transfers (
     status TEXT NOT NULL DEFAULT 'queued'
         CHECK (status IN ('queued', 'pending', 'processing', 'successful', 'failed', 'reversed')),
     idempotency_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
     failure_reason TEXT,
     initiated_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
