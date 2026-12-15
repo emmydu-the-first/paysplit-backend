@@ -16,6 +16,8 @@ type Config struct {
 	DatabaseURL       string
 	PremblyAPIKey     string
 	PremblyBaseURL    string
+	PaystackSecretKey string
+	PaystackBaseURL   string
 	JWTSecret         string
 	JWTIssuer         string
 	JWTAccessTokenTTL time.Duration
@@ -31,6 +33,8 @@ func Load() (Config, error) {
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		PremblyAPIKey:   os.Getenv("PREMBLY_API_KEY"),
 		PremblyBaseURL:  getEnv("PREMBLY_BASE_URL", "https://api.prembly.com"),
+		PaystackSecretKey: os.Getenv("PAYSTACK_SECRET_KEY"),
+		PaystackBaseURL: getEnv("PAYSTACK_BASE_URL", "https://api.paystack.co"),
 		JWTSecret:         getEnv("JWT_SECRET", developmentJWTSecret),
 		JWTIssuer:         getEnv("JWT_ISSUER", "paysplit-api"),
 		JWTAccessTokenTTL: 15 * time.Minute,
