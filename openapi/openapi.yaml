@@ -13,6 +13,7 @@ tags:
   - name: System
   - name: Authentication
   - name: Split Rules
+  - name: KYC
 paths:
   /health/live:
     get:
@@ -191,6 +192,83 @@ paths:
           description: Split rule deleted
         "404":
           description: Split rule not found
+  /api/v1/kyc/identity:
+    post:
+      tags: [KYC]
+      operationId: verifyIdentity
+      summary: Verify a Nigerian BVN or NIN using the configured KYC provider
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KYCIdentityRequest"
+      responses:
+        "200":
+          description: Normalized identity verification result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verification:
+                    $ref: "#/components/schemas/KYCVerification"
+        "400":
+          description: Invalid identifier or missing consent
+        "502":
+          description: KYC provider unavailable
+        "503":
+          description: KYC provider is not configured
+  /api/v1/kyc/liveness:
+    post:
+      tags: [KYC]
+      operationId: checkSelfieLiveness
+      summary: Check selfie image liveness
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KYCLivenessRequest"
+      responses:
+        "200":
+          description: Normalized liveness result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verification:
+                    $ref: "#/components/schemas/KYCVerification"
+        "400":
+          description: Invalid image or missing consent
+        "413":
+          description: Image payload exceeds 6 MB
+        "502":
+          description: Liveness provider unavailable
+        "503":
+          description: KYC provider is not configured
+  /api/v1/kyc/status:
+    get:
+      tags: [KYC]
+      operationId: getKYCStatus
+      summary: Get the authenticated user's KYC completion status
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: KYC completion status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  kyc:
+                    $ref: "#/components/schemas/KYCStatus"
   /api/v1/split-rules/preview:
     post:
       tags: [Split Rules]
@@ -231,6 +309,61 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    KYCIdentityRequest:
+      type: object
+      required: [identity_type, number, consent]
+      properties:
+        identity_type:
+          type: string
+          enum: [bvn, nin]
+        number:
+          type: string
+          pattern: "^\\d{11}$"
+          writeOnly: true
+        consent:
+          type: boolean
+          const: true
+    KYCLivenessRequest:
+      type: object
+      required: [image, consent]
+      properties:
+        image:
+          type: string
+          description: Base64-encoded JPEG/PNG selfie or publicly accessible HTTPS image URL. Never stored by PaySplit.
+          writeOnly: true
+        consent:
+          type: boolean
+          const: true
+    KYCVerification:
+      type: object
+      required: [id, type, status, provider]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [bvn, nin, liveness]
+        status:
+          type: string
+          enum: [processing, verified, rejected, failed]
+        provider:
+          type: string
+          const: prembly
+        provider_status:
+          type: string
+        confidence:
+          type: number
+    KYCStatus:
+      type: object
+      required: [identity_verified, liveness_verified, complete]
+      properties:
+        identity_verified:
+          type: boolean
+        liveness_verified:
+          type: boolean
+        complete:
+          type: boolean
     CreateSplitRuleRequest:
       type: object
       required: [name, destination_type, amount_type]
