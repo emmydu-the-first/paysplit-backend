@@ -157,8 +157,8 @@ func (h *TransferHandler) Create(c *gin.Context) {
 			CASE WHEN entry.direction = 'credit' THEN entry.amount_kobo ELSE -entry.amount_kobo END
 		), 0)
 		FROM ledger_entries AS entry
-		JOIN ledger_transactions AS transaction ON transaction.id = entry.transaction_id
-		WHERE entry.account_id::text = $1 AND transaction.status = 'posted'
+		JOIN ledger_transactions AS ledger_tx ON ledger_tx.id = entry.transaction_id
+		WHERE entry.account_id::text = $1 AND ledger_tx.status = 'posted'
 	`, walletAccountID).Scan(&availableBalance)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not calculate wallet balance"})
