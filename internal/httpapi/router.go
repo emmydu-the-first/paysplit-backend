@@ -11,6 +11,7 @@ import (
 	"github.com/emmydu-the-first/paysplit-backend/internal/auth"
 	"github.com/emmydu-the-first/paysplit-backend/internal/kyc"
 	"github.com/emmydu-the-first/paysplit-backend/internal/providers/verification"
+	"github.com/emmydu-the-first/paysplit-backend/internal/providers/payments"
 )
 
 type Dependencies struct {
@@ -19,6 +20,7 @@ type Dependencies struct {
 	JWTIssuer         string
 	JWTAccessTokenTTL time.Duration
 	KYCProvider       verification.Provider
+	PaymentProvider   payments.Provider
 }
 
 func NewRouter(deps Dependencies) *gin.Engine {
