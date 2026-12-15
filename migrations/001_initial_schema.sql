@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS ledger_transactions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     transaction_type TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'draft'
-        CHECK (status IN ('draft', 'posted', 'reversed')),
+        CHECK (status IN ('draft', 'posted')),
     currency CHAR(3) NOT NULL DEFAULT 'NGN',
     reference TEXT NOT NULL UNIQUE,
     description TEXT NOT NULL,
@@ -196,13 +196,12 @@ CREATE OR REPLACE FUNCTION prevent_posted_ledger_entry_mutation()
 RETURNS TRIGGER AS $function$
 DECLARE
     current_status TEXT;
-    target_transaction_id UUID;
 BEGIN
     IF TG_OP = 'DELETE' THEN
         SELECT status INTO current_status
         FROM ledger_transactions
         WHERE id = OLD.transaction_id;
-        IF current_status IN ('posted', 'reversed') THEN
+        IF current_status = 'posted' THEN
             RAISE EXCEPTION 'entries belonging to a posted or reversed ledger transaction are immutable';
         END IF;
         RETURN OLD;
@@ -249,17 +248,8 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    IF OLD.status IN ('posted', 'reversed') THEN
-        IF OLD.status = 'posted'
-           AND NEW.status = 'reversed'
-           AND (to_jsonb(NEW) - 'status') = (to_jsonb(OLD) - 'status') THEN
-            RETURN NEW;
-        END IF;
-        RAISE EXCEPTION 'posted or reversed ledger transactions are immutable';
-    END IF;
-
-    IF NEW.status = 'reversed' THEN
-        RAISE EXCEPTION 'a draft ledger transaction cannot be reversed';
+    IF OLD.status = 'posted' THEN
+        RAISE EXCEPTION 'posted ledger transactions are immutable; create a separate reversal transaction';
     END IF;
 
     IF NEW.status = 'posted' AND OLD.status = 'draft' THEN
