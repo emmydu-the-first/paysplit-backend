@@ -202,14 +202,20 @@ BEGIN
         FROM ledger_transactions
         WHERE id = OLD.transaction_id;
         IF current_status = 'posted' THEN
-            RAISE EXCEPTION 'entries belonging to a posted or reversed ledger transaction are immutable';
+            RAISE EXCEPTION 'entries belonging to a posted ledger transaction are immutable';
         END IF;
         RETURN OLD;
     ELSIF TG_OP = 'UPDATE' THEN
+        PERFORM 1
+        FROM ledger_transactions
+        WHERE id IN (OLD.transaction_id, NEW.transaction_id)
+        ORDER BY id
+        FOR UPDATE;
+
         IF EXISTS (
             SELECT 1 FROM ledger_transactions
             WHERE id IN (OLD.transaction_id, NEW.transaction_id)
-              AND status IN ('posted', 'reversed')
+              AND status = 'posted'
         ) THEN
             RAISE EXCEPTION 'entries belonging to a posted or reversed ledger transaction are immutable';
         END IF;
@@ -218,7 +224,7 @@ BEGIN
         SELECT status INTO current_status
         FROM ledger_transactions
         WHERE id = NEW.transaction_id;
-        IF current_status IN ('posted', 'reversed') THEN
+        IF current_status = 'posted' THEN
             RAISE EXCEPTION 'entries belonging to a posted or reversed ledger transaction are immutable';
         END IF;
         RETURN NEW;
