@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS kyc_verifications (
 CREATE INDEX IF NOT EXISTS kyc_verifications_user_status_idx
     ON kyc_verifications (user_id, status);
 
-CREATE UNIQUE INDEX IF NOT EXISTS kyc_provider_reference_unique
+CREATE INDEX IF NOT EXISTS kyc_provider_reference_idx
     ON kyc_verifications (provider, provider_reference)
     WHERE provider_reference IS NOT NULL;
 
