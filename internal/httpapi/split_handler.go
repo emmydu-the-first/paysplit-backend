@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/emmydu-the-first/paysplit-backend/internal/auth"
@@ -158,8 +159,40 @@ func (h *SplitHandler) Create(c *gin.Context) {
 		return
 	}
 
+	tx, err := h.db.BeginTx(c.Request.Context(), pgx.TxOptions{})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not start split rule creation"})
+		return
+	}
+	defer func() { _ = tx.Rollback(c.Request.Context()) }()
+
+	// Serialize rule creation per user so two simultaneous percentage-rule
+	// requests cannot both pass the 100% aggregate limit.
+	var lockedUserID string
+	if err := tx.QueryRow(c.Request.Context(), `
+		SELECT id::text FROM users WHERE id::text = $1 FOR UPDATE
+	`, userID).Scan(&lockedUserID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not validate account"})
+		return
+	}
+	if request.AmountType == string(split.AmountPercentage) {
+		var existingBasisPoints int64
+		if err := tx.QueryRow(c.Request.Context(), `
+			SELECT COALESCE(SUM(percentage_basis_points), 0)
+			FROM split_rules
+			WHERE user_id::text = $1 AND is_active = true
+		`, userID).Scan(&existingBasisPoints); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not validate percentage rules"})
+			return
+		}
+		if existingBasisPoints+*request.PercentageBasisPoints > 10000 {
+			c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "active percentage rules cannot exceed 100 percent"})
+			return
+		}
+	}
+
 	var rule splitRuleResponse
-	err := h.db.QueryRow(c.Request.Context(), `
+	err = tx.QueryRow(c.Request.Context(), `
 		INSERT INTO split_rules
 			(user_id, name, destination_type, beneficiary_id, amount_type,
 			 fixed_amount_kobo, percentage_basis_points, priority)
@@ -175,6 +208,10 @@ func (h *SplitHandler) Create(c *gin.Context) {
 	)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create split rule"})
+		return
+	}
+	if err := tx.Commit(c.Request.Context()); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save split rule"})
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"rule": rule})
