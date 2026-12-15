@@ -7,9 +7,18 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/emmydu-the-first/paysplit-backend/internal/auth"
 )
 
-func NewRouter(pool *pgxpool.Pool) *gin.Engine {
+type Dependencies struct {
+	DB                *pgxpool.Pool
+	JWTSecret         string
+	JWTIssuer         string
+	JWTAccessTokenTTL time.Duration
+}
+
+func NewRouter(deps Dependencies) *gin.Engine {
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 
@@ -18,7 +27,7 @@ func NewRouter(pool *pgxpool.Pool) *gin.Engine {
 	})
 
 	router.GET("/health/ready", func(c *gin.Context) {
-		if pool == nil {
+		if deps.DB == nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{
 				"status": "not_ready",
 				"database": "not_configured",
@@ -27,7 +36,7 @@ func NewRouter(pool *pgxpool.Pool) *gin.Engine {
 		}
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
 		defer cancel()
-		if err := pool.Ping(ctx); err != nil {
+		if err := deps.DB.Ping(ctx); err != nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{
 				"status": "not_ready",
 				"database": "unavailable",
@@ -41,5 +50,21 @@ func NewRouter(pool *pgxpool.Pool) *gin.Engine {
 	api.GET("/status", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"name": "PaySplit API", "version": "v1"})
 	})
+
+	var authService *auth.Service
+	if deps.DB != nil && len(deps.JWTSecret) >= 32 && deps.JWTIssuer != "" && deps.JWTAccessTokenTTL > 0 {
+		authService = auth.NewService(deps.DB, deps.JWTSecret, deps.JWTIssuer, deps.JWTAccessTokenTTL)
+	}
+	authHandler := NewAuthHandler(authService, deps.DB, deps.JWTAccessTokenTTL)
+	api.POST("/auth/register", authHandler.Register)
+	api.POST("/auth/login", authHandler.Login)
+	if authService != nil {
+		api.GET("/auth/me", authService.Middleware(), authHandler.Me)
+	} else {
+		api.GET("/auth/me", func(c *gin.Context) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "authentication service is not configured"})
+		})
+	}
+
 	return router
 }
