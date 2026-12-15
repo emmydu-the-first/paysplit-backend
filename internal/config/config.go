@@ -8,15 +8,15 @@ import (
 )
 
 type Config struct {
-	Environment     string
-	Port            string
-	DatabaseURL     string
-	JWTSecret       string
-	JWTIssuer       string
+	Environment       string
+	Port              string
+	DatabaseURL       string
+	JWTSecret         string
+	JWTIssuer         string
 	JWTAccessTokenTTL time.Duration
-	ReadTimeout     time.Duration
-	WriteTimeout    time.Duration
-	ShutdownTimeout time.Duration
+	ReadTimeout       time.Duration
+	WriteTimeout      time.Duration
+	ShutdownTimeout   time.Duration
 }
 
 func Load() (Config, error) {
@@ -24,8 +24,8 @@ func Load() (Config, error) {
 		Environment:     getEnv("APP_ENV", "development"),
 		Port:            getEnv("APP_PORT", "8080"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
-		JWTSecret:       getEnv("JWT_SECRET", "development-only-change-me-use-at-least-32-characters"),
-		JWTIssuer:       getEnv("JWT_ISSUER", "paysplit-api"),
+		JWTSecret:         getEnv("JWT_SECRET", "development-only-change-me-use-at-least-32-characters"),
+		JWTIssuer:         getEnv("JWT_ISSUER", "paysplit-api"),
 		JWTAccessTokenTTL: 15 * time.Minute,
 		ReadTimeout:     10 * time.Second,
 		WriteTimeout:    15 * time.Second,
@@ -51,6 +51,9 @@ func Load() (Config, error) {
 	port, err := strconv.Atoi(cfg.Port)
 	if err != nil || port < 1 || port > 65535 {
 		return Config{}, fmt.Errorf("APP_PORT must be a valid TCP port")
+	}
+	if cfg.JWTIssuer == "" || len(cfg.JWTSecret) < 32 {
+		return Config{}, fmt.Errorf("JWT_ISSUER is required and JWT_SECRET must contain at least 32 characters")
 	}
 	return cfg, nil
 }
