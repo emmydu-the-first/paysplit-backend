@@ -12,6 +12,7 @@ tags:
   - name: Health
   - name: System
   - name: Authentication
+  - name: Split Rules
 paths:
   /health/live:
     get:
@@ -123,6 +124,106 @@ paths:
           description: Missing or invalid access token
         "503":
           description: Authentication service is not configured
+  /api/v1/split-rules:
+    get:
+      tags: [Split Rules]
+      operationId: listSplitRules
+      summary: List the authenticated user's split rules
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Split rules
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rules]
+                properties:
+                  rules:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SplitRule"
+        "401":
+          description: Missing or invalid access token
+    post:
+      tags: [Split Rules]
+      operationId: createSplitRule
+      summary: Create a fixed or percentage split rule
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSplitRuleRequest"
+      responses:
+        "201":
+          description: Split rule created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rule:
+                    $ref: "#/components/schemas/SplitRule"
+        "400":
+          description: Invalid rule
+        "401":
+          description: Missing or invalid access token
+  /api/v1/split-rules/{id}:
+    delete:
+      tags: [Split Rules]
+      operationId: deleteSplitRule
+      summary: Delete one of the authenticated user's split rules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Split rule deleted
+        "404":
+          description: Split rule not found
+  /api/v1/split-rules/preview:
+    post:
+      tags: [Split Rules]
+      operationId: previewSplit
+      summary: Preview active rules against a gross salary amount
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gross_amount_kobo]
+              properties:
+                gross_amount_kobo:
+                  type: integer
+                  format: int64
+                  minimum: 1
+      responses:
+        "200":
+          description: Calculated allocations and remaining amount
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  preview:
+                    $ref: "#/components/schemas/SplitPreview"
+        "401":
+          description: Missing or invalid access token
+        "422":
+          description: Rules exceed the available amount
 components:
   securitySchemes:
     bearerAuth:
@@ -130,6 +231,75 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    CreateSplitRuleRequest:
+      type: object
+      required: [name, destination_type, amount_type]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 80
+        destination_type:
+          type: string
+          enum: [savings, beneficiary, wallet]
+        beneficiary_id:
+          type: string
+          format: uuid
+        amount_type:
+          type: string
+          enum: [fixed, percentage]
+        fixed_amount_kobo:
+          type: integer
+          format: int64
+          minimum: 1
+        percentage_basis_points:
+          type: integer
+          minimum: 1
+          maximum: 10000
+        priority:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+    SplitRule:
+      allOf:
+        - $ref: "#/components/schemas/CreateSplitRuleRequest"
+        - type: object
+          required: [id, is_active]
+          properties:
+            id:
+              type: string
+              format: uuid
+            is_active:
+              type: boolean
+    SplitAllocation:
+      type: object
+      required: [rule_id, priority, amount_kobo]
+      properties:
+        rule_id:
+          type: string
+          format: uuid
+        priority:
+          type: integer
+        amount_kobo:
+          type: integer
+          format: int64
+    SplitPreview:
+      type: object
+      required: [allocations, gross_amount_kobo, allocated_kobo, unallocated_kobo]
+      properties:
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SplitAllocation"
+        gross_amount_kobo:
+          type: integer
+          format: int64
+        allocated_kobo:
+          type: integer
+          format: int64
+        unallocated_kobo:
+          type: integer
+          format: int64
     RegisterRequest:
       type: object
       required: [email, full_name, password]
