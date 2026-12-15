@@ -1,0 +1,23 @@
+package verification
+
+import "context"
+
+type IdentityType string
+
+const (
+	IdentityBVN IdentityType = "bvn"
+	IdentityNIN IdentityType = "nin"
+)
+
+type Result struct {
+	Verified       bool
+	Reference      string
+	ProviderStatus string
+	ResponseCode   string
+	Confidence     float64
+}
+
+type Provider interface {
+	VerifyIdentity(ctx context.Context, identityType IdentityType, number string) (Result, error)
+	CheckLiveness(ctx context.Context, image string) (Result, error)
+}
