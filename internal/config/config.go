@@ -71,6 +71,15 @@ func Load() (Config, error) {
 	if cfg.Environment == "production" && (os.Getenv("JWT_SECRET") == "" || cfg.JWTSecret == developmentJWTSecret || strings.Contains(strings.ToLower(cfg.JWTSecret), "replace-this")) {
 		return Config{}, fmt.Errorf("JWT_SECRET must be explicitly configured in production")
 	}
+	if cfg.Environment == "production" && cfg.BeneficiaryEncryptionKey == "" {
+		return Config{}, fmt.Errorf("BENEFICIARY_ENCRYPTION_KEY must be configured in production")
+	}
+	if cfg.PaystackSecretKey != "" && !strings.HasPrefix(cfg.PaystackSecretKey, "sk_test_") {
+		return Config{}, fmt.Errorf("PAYSTACK_SECRET_KEY must be a test-mode key beginning with sk_test_")
+	}
+	if cfg.PremblyAPIKey != "" && !strings.HasPrefix(cfg.PremblyAPIKey, "test_sk_") {
+		return Config{}, fmt.Errorf("PREMBLY_API_KEY must be a sandbox key beginning with test_sk_")
+	}
 	return cfg, nil
 }
 
