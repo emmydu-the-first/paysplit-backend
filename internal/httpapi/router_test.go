@@ -73,3 +73,16 @@ func TestSplitRulesUnavailableWithoutDatabase(t *testing.T) {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusServiceUnavailable)
 	}
 }
+
+func TestKYCRoutesUnavailableWithoutDatabase(t *testing.T) {
+	router := NewRouter(Dependencies{})
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/kyc/identity", strings.NewReader(`{"identity_type":"bvn","number":"12345678901","consent":true}`))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusServiceUnavailable)
+	}
+}
