@@ -135,7 +135,10 @@ func (c *Client) post(ctx context.Context, path string, payload any, requireLive
 	}
 	confidence := decoded.Data.ConfidenceInPercentage
 	if confidence == 0 && decoded.Data.Confidence > 0 {
-		confidence = decoded.Data.Confidence * 100
+		confidence = decoded.Data.Confidence
+		if confidence <= 1 {
+			confidence *= 100
+		}
 	}
 	providerStatus := decoded.ResponseCode
 	if providerStatus == "" {
