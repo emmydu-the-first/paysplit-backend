@@ -127,6 +127,12 @@ CREATE TABLE IF NOT EXISTS ledger_accounts (
 CREATE INDEX IF NOT EXISTS ledger_accounts_owner_idx
     ON ledger_accounts (owner_user_id, currency);
 
+INSERT INTO ledger_accounts
+    (owner_user_id, account_code, account_name, account_type, normal_balance, currency, is_system)
+VALUES
+    (NULL, 'system:paystack:clearing:NGN', 'Paystack clearing account (NGN)', 'asset', 'debit', 'NGN', true)
+ON CONFLICT (account_code) DO NOTHING;
+
 ALTER TABLE wallets
     ADD COLUMN IF NOT EXISTS ledger_account_id UUID UNIQUE
     REFERENCES ledger_accounts(id);
