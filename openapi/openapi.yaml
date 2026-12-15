@@ -579,6 +579,12 @@ components:
         status:
           type: string
           enum: [queued, pending, processing, successful, failed, reversed]
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
     CreateBeneficiaryRequest:
       type: object
       required: [account_number, bank_code, consent]
@@ -615,7 +621,7 @@ components:
           enum: [pending, verified, disabled, failed]
     PayIn:
       type: object
-      required: [id, reference, amount_kobo, currency, status, authorization_url]
+      required: [id, reference, amount_kobo, currency, status]
       properties:
         id:
           type: string
@@ -636,6 +642,12 @@ components:
           format: uri
         access_code:
           type: string
+        created_at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
     KYCIdentityRequest:
       type: object
       required: [identity_type, number, consent]
