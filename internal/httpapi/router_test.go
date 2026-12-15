@@ -8,7 +8,7 @@ import (
 )
 
 func TestHealthLive(t *testing.T) {
-	router := NewRouter(nil)
+	router := NewRouter(Dependencies{})
 	request := httptest.NewRequest(http.MethodGet, "/health/live", nil)
 	response := httptest.NewRecorder()
 
@@ -23,7 +23,7 @@ func TestHealthLive(t *testing.T) {
 }
 
 func TestHealthReadyWithoutDatabase(t *testing.T) {
-	router := NewRouter(nil)
+	router := NewRouter(Dependencies{})
 	request := httptest.NewRequest(http.MethodGet, "/health/ready", nil)
 	response := httptest.NewRecorder()
 
@@ -35,7 +35,7 @@ func TestHealthReadyWithoutDatabase(t *testing.T) {
 }
 
 func TestVersionedStatus(t *testing.T) {
-	router := NewRouter(nil)
+	router := NewRouter(Dependencies{})
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/status", nil)
 	response := httptest.NewRecorder()
 
