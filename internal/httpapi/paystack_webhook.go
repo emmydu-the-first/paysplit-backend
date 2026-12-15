@@ -26,7 +26,8 @@ type paystackWebhookData struct {
 	Reference string `json:"reference"`
 	Amount    int64  `json:"amount"`
 	Currency  string `json:"currency"`
-	Status    string `json:"status"`
+	Status       string `json:"status"`
+	TransferCode string `json:"transfer_code"`
 }
 
 type paystackWebhookEvent struct {
@@ -155,6 +156,21 @@ func (h *PaystackWebhookHandler) processEvent(ctx context.Context, event paystac
 			return "", err
 		}
 		return "processed", nil
+	case "transfer.success":
+		if err := h.processTransferEvent(ctx, event.Data, "successful"); err != nil {
+			return "", err
+		}
+		return "processed", nil
+	case "transfer.failed":
+		if err := h.processTransferEvent(ctx, event.Data, "failed"); err != nil {
+			return "", err
+		}
+		return "processed", nil
+	case "transfer.reversed":
+		if err := h.processTransferEvent(ctx, event.Data, "reversed"); err != nil {
+			return "", err
+		}
+		return "processed", nil
 	default:
 		return "ignored", nil
 	}
@@ -253,4 +269,112 @@ func (h *PaystackWebhookHandler) processFailedPayIn(ctx context.Context, referen
 		  AND status IN ('pending', 'processing')
 	`, reference)
 	return err
+}
+
+func (h *PaystackWebhookHandler) processTransferEvent(ctx context.Context, data paystackWebhookData, finalStatus string) error {
+	tx, err := h.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var transferID, walletID, currency, currentStatus string
+	var amountKobo int64
+	err = tx.QueryRow(ctx, `
+		SELECT id::text, wallet_id::text, currency, status, amount_kobo
+		FROM transfers
+		WHERE provider = 'paystack' AND provider_reference = $1
+		FOR UPDATE
+	`, data.Reference).Scan(&transferID, &walletID, &currency, &currentStatus, &amountKobo)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return tx.Commit(ctx)
+	}
+	if err != nil {
+		return err
+	}
+
+	if finalStatus == "successful" {
+		if currentStatus == "failed" || currentStatus == "reversed" {
+			return tx.Commit(ctx)
+		}
+		_, err = tx.Exec(ctx, `
+			UPDATE transfers
+			SET status = 'successful',
+			    provider_transfer_code = COALESCE(NULLIF($2, ''), provider_transfer_code),
+			    completed_at = now(), failure_reason = NULL, updated_at = now()
+			WHERE id::text = $1
+		`, transferID, data.TransferCode)
+		if err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
+	}
+
+	if currentStatus == "failed" || currentStatus == "reversed" {
+		if currentStatus != finalStatus {
+			_, err = tx.Exec(ctx, `
+				UPDATE transfers SET status = $2, updated_at = now()
+				WHERE id::text = $1
+			`, transferID, finalStatus)
+			if err != nil {
+				return err
+			}
+		}
+		return tx.Commit(ctx)
+	}
+
+	var walletAccountID, clearingAccountID string
+	err = tx.QueryRow(ctx, `
+		SELECT ledger_account_id::text FROM wallets
+		WHERE id::text = $1 FOR UPDATE
+	`, walletID).Scan(&walletAccountID)
+	if err != nil {
+		return err
+	}
+	err = tx.QueryRow(ctx, `
+		SELECT id::text FROM ledger_accounts
+		WHERE account_code = 'system:paystack:clearing:NGN'
+	`).Scan(&clearingAccountID)
+	if err != nil {
+		return err
+	}
+
+	ledgerReference := "transfer-reversal:" + data.Reference
+	var reversalID string
+	err = tx.QueryRow(ctx, `
+		INSERT INTO ledger_transactions
+			(transaction_type, status, currency, reference, description, idempotency_key)
+		VALUES ('transfer_reversal', 'draft', $2, $1, 'Reverse failed beneficiary transfer', $1)
+		RETURNING id::text
+	`, ledgerReference, currency).Scan(&reversalID)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+		INSERT INTO ledger_entries (transaction_id, account_id, direction, amount_kobo)
+		VALUES
+			($1::text::uuid, $2::text::uuid, 'debit', $4),
+			($1::text::uuid, $3::text::uuid, 'credit', $4)
+	`, reversalID, clearingAccountID, walletAccountID, amountKobo)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE ledger_transactions SET status = 'posted' WHERE id::text = $1
+	`, reversalID)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE transfers
+		SET status = $2,
+		    provider_transfer_code = COALESCE(NULLIF($3, ''), provider_transfer_code),
+		    failure_reason = 'provider_transfer_failed',
+		    completed_at = now(), updated_at = now()
+		WHERE id::text = $1
+	`, transferID, finalStatus, data.TransferCode)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
