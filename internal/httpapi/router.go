@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/emmydu-the-first/paysplit-backend/internal/auth"
+	"github.com/emmydu-the-first/paysplit-backend/internal/kyc"
+	"github.com/emmydu-the-first/paysplit-backend/internal/providers/verification"
 )
 
 type Dependencies struct {
@@ -16,6 +18,7 @@ type Dependencies struct {
 	JWTSecret         string
 	JWTIssuer         string
 	JWTAccessTokenTTL time.Duration
+	KYCProvider       verification.Provider
 }
 
 func NewRouter(deps Dependencies) *gin.Engine {
@@ -66,6 +69,12 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		api.POST("/split-rules", authService.Middleware(), splitHandler.Create)
 		api.DELETE("/split-rules/:id", authService.Middleware(), splitHandler.Delete)
 		api.POST("/split-rules/preview", authService.Middleware(), splitHandler.Preview)
+
+		kycService := kyc.NewService(deps.DB, deps.KYCProvider)
+		kycHandler := NewKYCHandler(kycService)
+		api.POST("/kyc/identity", authService.Middleware(), kycHandler.VerifyIdentity)
+		api.POST("/kyc/liveness", authService.Middleware(), kycHandler.CheckLiveness)
+		api.GET("/kyc/status", authService.Middleware(), kycHandler.Status)
 	} else {
 		unavailable := func(c *gin.Context) {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "authentication service is not configured"})
@@ -75,6 +84,9 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		api.POST("/split-rules", unavailable)
 		api.DELETE("/split-rules/:id", unavailable)
 		api.POST("/split-rules/preview", unavailable)
+		api.POST("/kyc/identity", unavailable)
+		api.POST("/kyc/liveness", unavailable)
+		api.GET("/kyc/status", unavailable)
 	}
 
 	return router
