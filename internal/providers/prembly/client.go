@@ -58,7 +58,7 @@ func NewClient(apiKey, baseURL string, timeout time.Duration) *Client {
 }
 
 func (c *Client) Configured() bool {
-	return c.apiKey != ""
+	return strings.HasPrefix(c.apiKey, "test_sk_")
 }
 
 func (c *Client) VerifyIdentity(ctx context.Context, identityType verification.IdentityType, number string) (verification.Result, error) {
