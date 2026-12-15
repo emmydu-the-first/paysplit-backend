@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -155,10 +154,11 @@ func (h *TransferHandler) Create(c *gin.Context) {
 	var availableBalance int64
 	err = tx.QueryRow(c.Request.Context(), `
 		SELECT COALESCE(SUM(
-			CASE WHEN direction = 'credit' THEN amount_kobo ELSE -amount_kobo END
+			CASE WHEN entry.direction = 'credit' THEN entry.amount_kobo ELSE -entry.amount_kobo END
 		), 0)
-		FROM ledger_entries
-		WHERE account_id::text = $1
+		FROM ledger_entries AS entry
+		JOIN ledger_transactions AS transaction ON transaction.id = entry.transaction_id
+		WHERE entry.account_id::text = $1 AND transaction.status = 'posted'
 	`, walletAccountID).Scan(&availableBalance)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not calculate wallet balance"})
@@ -245,17 +245,26 @@ func (h *TransferHandler) Create(c *gin.Context) {
 		Currency: "NGN",
 	})
 	if providerErr != nil {
-		providerResult, providerErr = h.provider.VerifyTransfer(c.Request.Context(), reference)
-		if providerErr != nil {
-			_, _ = h.db.Exec(c.Request.Context(), `
-				UPDATE transfers SET failure_reason = 'provider_confirmation_pending', updated_at = now()
-				WHERE id::text = $1
-			`, transferID)
-			c.JSON(http.StatusAccepted, gin.H{"transfer": transferResponse{
-				ID: transferID, Reference: reference, BeneficiaryID: request.BeneficiaryID,
-				AmountKobo: request.AmountKobo, Currency: "NGN", Status: "pending",
-			}, "message": "transfer status is pending provider confirmation"})
-			return
+		var definitive payments.DefinitiveError
+		if errors.As(providerErr, &definitive) && definitive.Definitive() {
+			if err := reverseTransferFunds(c.Request.Context(), h.db, transferID, "failed"); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "provider rejected transfer but wallet reversal requires reconciliation"})
+				return
+			}
+			providerResult.Status = "failed"
+		} else {
+			providerResult, providerErr = h.provider.VerifyTransfer(c.Request.Context(), reference)
+			if providerErr != nil {
+				_, _ = h.db.Exec(c.Request.Context(), `
+					UPDATE transfers SET failure_reason = 'provider_confirmation_pending', updated_at = now()
+					WHERE id::text = $1
+				`, transferID)
+				c.JSON(http.StatusAccepted, gin.H{"transfer": transferResponse{
+					ID: transferID, Reference: reference, BeneficiaryID: request.BeneficiaryID,
+					AmountKobo: request.AmountKobo, Currency: "NGN", Status: "pending",
+				}, "message": "transfer status is pending provider confirmation"})
+				return
+			}
 		}
 	}
 
@@ -263,7 +272,7 @@ func (h *TransferHandler) Create(c *gin.Context) {
 	if providerResult.Reference != "" && providerResult.Reference != reference {
 		status = "pending"
 	}
-	if status == "failed" || status == "reversed" {
+	if (status == "failed" || status == "reversed") && providerErr == nil {
 		if err := reverseTransferFunds(c.Request.Context(), h.db, transferID, status); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "transfer failed and wallet reversal requires reconciliation"})
 			return
@@ -393,4 +402,3 @@ func reverseTransferFunds(ctx context.Context, db *pgxpool.Pool, transferID, fin
 	return tx.Commit(ctx)
 }
 
-var _ = fmt.Sprintf
