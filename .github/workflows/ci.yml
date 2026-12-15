@@ -30,10 +30,7 @@ jobs:
         run: go mod download
 
       - name: Run tests
-        run: go test -race -coverprofile=coverage.out ./...
-
-      - name: Summarize coverage
-        run: go tool cover -func=coverage.out
+        run: go test -race ./...
 
       - name: Run static analysis
         run: go vet ./...
