@@ -22,6 +22,7 @@ A Go-based fintech backend for automated salary splitting, identity verification
 - Gin router with liveness and database-readiness endpoints.
 - PostgreSQL connection pool using pgx.
 - Configuration validation and HTTP route unit tests.
+- Authenticated split-rule creation, listing, deletion, and preview endpoints.
 - Deterministic split calculation using integer kobo, fixed-first allocation, percentage allocation against the post-fixed remainder, stable priority ordering, and largest-remainder rounding when percentage rules total 100%.
 - Initial SQL migrations for KYC, wallets, split rules, pay-ins, transfers, execution cycles, audit logs, and the financial ledger.
 - OpenAPI 3.1 contract for the currently implemented endpoints.
@@ -35,13 +36,21 @@ Authentication, provider integrations, ledger posting services, transfer orchest
 .
 ├── cmd/api/main.go
 ├── internal/
-│   └── split/
-│       ├── engine.go
-│       └── engine_test.go
+│   ├── auth/
+│   │   ├── middleware.go
+│   │   ├── service.go
+│   │   └── service_test.go
 │   ├── config/
 │   │   ├── config.go
 │   │   └── config_test.go
-│   └── httpapi/router.go
+│   ├── httpapi/
+│   │   ├── auth_handler.go
+│   │   ├── router.go
+│   │   ├── router_test.go
+│   │   └── split_handler.go
+│   └── split/
+│       ├── engine.go
+│       └── engine_test.go
 ├── migrations/
 │   ├── 001_initial_schema.sql
 │   └── 002_payments_and_execution.sql
@@ -98,6 +107,10 @@ The API listens on port 8080 by default.
 - POST /api/v1/auth/register - create an account, main wallet, savings wallet, and associated ledger accounts.
 - POST /api/v1/auth/login - verify credentials and issue a JWT access token.
 - GET /api/v1/auth/me - return the authenticated user. Send the token as `Authorization: Bearer <token>`.
+- GET /api/v1/split-rules - list the user's rules.
+- POST /api/v1/split-rules - create a fixed or percentage rule.
+- DELETE /api/v1/split-rules/{id} - delete a rule.
+- POST /api/v1/split-rules/preview - preview active rules against a gross amount in kobo.
 
 Passwords are hashed with bcrypt. Access tokens are signed with HS256 and expire after the configured JWT_ACCESS_TOKEN_TTL. Production must set its own JWT_SECRET (at least 32 characters); never use the development fallback in production.
 
