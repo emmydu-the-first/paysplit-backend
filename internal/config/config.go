@@ -11,6 +11,9 @@ type Config struct {
 	Environment     string
 	Port            string
 	DatabaseURL     string
+	JWTSecret       string
+	JWTIssuer       string
+	JWTAccessTokenTTL time.Duration
 	ReadTimeout     time.Duration
 	WriteTimeout    time.Duration
 	ShutdownTimeout time.Duration
@@ -21,6 +24,9 @@ func Load() (Config, error) {
 		Environment:     getEnv("APP_ENV", "development"),
 		Port:            getEnv("APP_PORT", "8080"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
+		JWTSecret:       getEnv("JWT_SECRET", "development-only-change-me-use-at-least-32-characters"),
+		JWTIssuer:       getEnv("JWT_ISSUER", "paysplit-api"),
+		JWTAccessTokenTTL: 15 * time.Minute,
 		ReadTimeout:     10 * time.Second,
 		WriteTimeout:    15 * time.Second,
 		ShutdownTimeout: 10 * time.Second,
@@ -34,6 +40,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.ShutdownTimeout, err = durationEnv("APP_SHUTDOWN_TIMEOUT", cfg.ShutdownTimeout); err != nil {
+		return Config{}, err
+	}
+	if cfg.JWTAccessTokenTTL, err = durationEnv("JWT_ACCESS_TOKEN_TTL", cfg.JWTAccessTokenTTL); err != nil {
 		return Config{}, err
 	}
 	if cfg.Environment != "development" && cfg.Environment != "test" && cfg.Environment != "production" {
