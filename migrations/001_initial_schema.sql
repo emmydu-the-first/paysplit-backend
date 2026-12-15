@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS kyc_verifications (
         CHECK (status IN ('pending', 'processing', 'verified', 'rejected', 'failed', 'expired')),
     provider_status TEXT,
     failure_reason TEXT,
+    consent_obtained BOOLEAN NOT NULL DEFAULT false,
+    consent_recorded_at TIMESTAMPTZ,
     submitted_at TIMESTAMPTZ,
     verified_at TIMESTAMPTZ,
     expires_at TIMESTAMPTZ,
