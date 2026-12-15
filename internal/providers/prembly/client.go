@@ -2,6 +2,7 @@ package prembly
 
 import (
 	"bytes"
+	"errors"
 	"context"
 	"encoding/json"
 	"fmt"
