@@ -55,6 +55,9 @@ func Load() (Config, error) {
 	if cfg.JWTIssuer == "" || len(cfg.JWTSecret) < 32 {
 		return Config{}, fmt.Errorf("JWT_ISSUER is required and JWT_SECRET must contain at least 32 characters")
 	}
+	if cfg.Environment == "production" && os.Getenv("JWT_SECRET") == "" {
+		return Config{}, fmt.Errorf("JWT_SECRET must be explicitly configured in production")
+	}
 	return cfg, nil
 }
 
