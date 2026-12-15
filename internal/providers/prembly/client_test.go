@@ -129,3 +129,20 @@ func TestProviderRejectsLiveKey(t *testing.T) {
 		t.Fatalf("error = %v, want ErrNotConfigured", err)
 	}
 }
+
+func TestLivenessNormalizesFractionConfidence(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":true,"response_code":"00","data":{"confidence":0.92}}`))
+	}))
+	defer server.Close()
+
+	client := NewClient("test_sk_example", server.URL, time.Second)
+	result, err := client.CheckLiveness(context.Background(), "base64-selfie")
+	if err != nil {
+		t.Fatalf("CheckLiveness() error = %v", err)
+	}
+	if !result.Verified || result.Confidence != 92 {
+		t.Fatalf("unexpected confidence result: %#v", result)
+	}
+}
