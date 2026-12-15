@@ -56,3 +56,27 @@ func TestLoadRejectsShortJWTSecret(t *testing.T) {
 		t.Fatal("expected short JWT_SECRET to fail")
 	}
 }
+
+func TestLoadRejectsLiveProviderKeys(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("PAYSTACK_SECRET_KEY", "sk_live_not_allowed")
+	t.Setenv("PREMBLY_API_KEY", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected live Paystack key to be rejected")
+	}
+
+	t.Setenv("PAYSTACK_SECRET_KEY", "")
+	t.Setenv("PREMBLY_API_KEY", "live_prembly_key")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected live Prembly key to be rejected")
+	}
+}
+
+func TestLoadRequiresBeneficiaryEncryptionInProduction(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("JWT_SECRET", "production-secret-with-more-than-thirty-two-characters")
+	t.Setenv("BENEFICIARY_ENCRYPTION_KEY", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected production configuration without beneficiary encryption key to fail")
+	}
+}
