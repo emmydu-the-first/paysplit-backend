@@ -15,6 +15,7 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/emmydu-the-first/paysplit-backend/internal/config"
+	"github.com/emmydu-the-first/paysplit-backend/internal/encryption"
 	"github.com/emmydu-the-first/paysplit-backend/internal/httpapi"
 	"github.com/emmydu-the-first/paysplit-backend/internal/providers/prembly"
 	"github.com/emmydu-the-first/paysplit-backend/internal/providers/paystack"
@@ -26,6 +27,14 @@ func main() {
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatalf("load configuration: %v", err)
+	}
+
+	var beneficiaryCipher *encryption.Cipher
+	if cfg.BeneficiaryEncryptionKey != "" {
+		beneficiaryCipher, err = encryption.NewFromBase64(cfg.BeneficiaryEncryptionKey)
+		if err != nil {
+			log.Fatalf("configure beneficiary encryption: %v", err)
+		}
 	}
 
 	var pool *pgxpool.Pool
@@ -55,6 +64,7 @@ func main() {
 			JWTAccessTokenTTL: cfg.JWTAccessTokenTTL,
 			KYCProvider: prembly.NewClient(cfg.PremblyAPIKey, cfg.PremblyBaseURL, 15*time.Second),
 			PaymentProvider: paystack.NewClient(cfg.PaystackSecretKey, cfg.PaystackBaseURL, 20*time.Second),
+			BeneficiaryCipher: beneficiaryCipher,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       cfg.ReadTimeout,
