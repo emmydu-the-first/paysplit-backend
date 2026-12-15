@@ -18,10 +18,12 @@ type KYCHandler struct {
 type identityVerificationRequest struct {
 	IdentityType string `json:"identity_type" binding:"required"`
 	Number       string `json:"number" binding:"required"`
+	Consent      bool   `json:"consent"`
 }
 
 type livenessRequest struct {
-	Image string `json:"image" binding:"required"`
+	Image   string `json:"image" binding:"required"`
+	Consent bool   `json:"consent"`
 }
 
 func NewKYCHandler(service *kyc.Service) *KYCHandler {
@@ -34,6 +36,10 @@ func (h *KYCHandler) VerifyIdentity(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "identity_type and number are required"})
 		return
 	}
+	if !request.Consent {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "consent is required before identity verification"})
+		return
+	}
 	identityType := verification.IdentityType(strings.ToLower(strings.TrimSpace(request.IdentityType)))
 	if identityType != verification.IdentityBVN && identityType != verification.IdentityNIN {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "identity_type must be bvn or nin"})
@@ -44,8 +50,12 @@ func (h *KYCHandler) VerifyIdentity(c *gin.Context) {
 		return
 	}
 
-	record, err := h.service.VerifyIdentity(c.Request.Context(), userID, identityType, request.Number)
+	record, err := h.service.VerifyIdentity(c.Request.Context(), userID, identityType, request.Number, request.Consent)
 	if err != nil {
+		if errors.Is(err, kyc.ErrConsentRequired) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "consent is required"})
+			return
+		}
 		if errors.Is(err, verification.ErrInvalidInput) || errors.Is(err, verification.ErrInvalidIdentityType) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "identity number is invalid"})
 			return
@@ -66,6 +76,10 @@ func (h *KYCHandler) CheckLiveness(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "image is required"})
 		return
 	}
+	if !request.Consent {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "consent is required before liveness verification"})
+		return
+	}
 	request.Image = strings.TrimSpace(request.Image)
 	if request.Image == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "image is required"})
@@ -80,8 +94,12 @@ func (h *KYCHandler) CheckLiveness(c *gin.Context) {
 		return
 	}
 
-	record, err := h.service.CheckLiveness(c.Request.Context(), userID, request.Image)
+	record, err := h.service.CheckLiveness(c.Request.Context(), userID, request.Image, request.Consent)
 	if err != nil {
+		if errors.Is(err, kyc.ErrConsentRequired) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "consent is required"})
+			return
+		}
 		if errors.Is(err, verification.ErrInvalidInput) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "image is invalid"})
 			return
