@@ -86,3 +86,16 @@ func TestKYCRoutesUnavailableWithoutDatabase(t *testing.T) {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusServiceUnavailable)
 	}
 }
+
+func TestPaystackWebhookUnavailableWithoutDatabase(t *testing.T) {
+	router := NewRouter(Dependencies{})
+	request := httptest.NewRequest(http.MethodPost, "/webhooks/paystack", strings.NewReader(`{"event":"charge.success"}`))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusServiceUnavailable)
+	}
+}
