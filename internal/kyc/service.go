@@ -35,6 +35,9 @@ func NewService(db *pgxpool.Pool, provider verification.Provider) *Service {
 }
 
 func (s *Service) VerifyIdentity(ctx context.Context, userID string, identityType verification.IdentityType, number string) (Verification, error) {
+	if s.provider == nil {
+		return Verification{}, verification.ErrProviderNotConfigured
+	}
 	if identityType != verification.IdentityBVN && identityType != verification.IdentityNIN {
 		return Verification{}, verification.ErrInvalidIdentityType
 	}
@@ -63,6 +66,9 @@ func (s *Service) VerifyIdentity(ctx context.Context, userID string, identityTyp
 }
 
 func (s *Service) CheckLiveness(ctx context.Context, userID, image string) (Verification, error) {
+	if s.provider == nil {
+		return Verification{}, verification.ErrProviderNotConfigured
+	}
 	record, err := s.createRecord(ctx, userID, "liveness")
 	if err != nil {
 		return Verification{}, err
