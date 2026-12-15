@@ -95,3 +95,16 @@ func TestCalculateRejectsNonPositiveGrossAmount(t *testing.T) {
 		t.Fatalf("error = %v, want ErrInvalidGrossAmount", err)
 	}
 }
+
+func TestCalculateHandlesMaximumInt64WithoutOverflow(t *testing.T) {
+	maxAmount := int64(1<<63 - 1)
+	result, err := Calculate(maxAmount, []Rule{
+		{ID: "all", AmountType: AmountPercentage, PercentageBasisPoints: 10000},
+	})
+	if err != nil {
+		t.Fatalf("Calculate() error = %v", err)
+	}
+	if result.AllocatedKobo != maxAmount || result.UnallocatedKobo != 0 {
+		t.Fatalf("unexpected totals for maximum int64: allocated=%d unallocated=%d", result.AllocatedKobo, result.UnallocatedKobo)
+	}
+}
