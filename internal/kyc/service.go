@@ -41,7 +41,7 @@ func (s *Service) VerifyIdentity(ctx context.Context, userID string, identityTyp
 	if !consent {
 		return Verification{}, ErrConsentRequired
 	}
-	if s.provider == nil {
+	if s.provider == nil || !s.provider.Configured() {
 		return Verification{}, verification.ErrProviderNotConfigured
 	}
 	if identityType != verification.IdentityBVN && identityType != verification.IdentityNIN {
