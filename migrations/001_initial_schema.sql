@@ -194,6 +194,7 @@ CREATE TABLE IF NOT EXISTS webhook_events (
         CHECK (processing_status IN ('received', 'processing', 'processed', 'failed', 'ignored')),
     attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
     received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    processing_started_at TIMESTAMPTZ,
     processed_at TIMESTAMPTZ,
     last_error TEXT,
     UNIQUE (provider, provider_event_id)
