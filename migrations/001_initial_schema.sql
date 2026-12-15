@@ -200,7 +200,8 @@ BEGIN
     IF TG_OP = 'DELETE' THEN
         SELECT status INTO current_status
         FROM ledger_transactions
-        WHERE id = OLD.transaction_id;
+        WHERE id = OLD.transaction_id
+        FOR UPDATE;
         IF current_status = 'posted' THEN
             RAISE EXCEPTION 'entries belonging to a posted ledger transaction are immutable';
         END IF;
@@ -217,13 +218,14 @@ BEGIN
             WHERE id IN (OLD.transaction_id, NEW.transaction_id)
               AND status = 'posted'
         ) THEN
-            RAISE EXCEPTION 'entries belonging to a posted or reversed ledger transaction are immutable';
+            RAISE EXCEPTION 'entries belonging to a posted ledger transaction are immutable';
         END IF;
         RETURN NEW;
     ELSE
         SELECT status INTO current_status
         FROM ledger_transactions
-        WHERE id = NEW.transaction_id;
+        WHERE id = NEW.transaction_id
+        FOR UPDATE;
         IF current_status = 'posted' THEN
             RAISE EXCEPTION 'entries belonging to a posted or reversed ledger transaction are immutable';
         END IF;
