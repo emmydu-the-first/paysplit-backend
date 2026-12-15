@@ -17,6 +17,7 @@ import (
 	"github.com/emmydu-the-first/paysplit-backend/internal/config"
 	"github.com/emmydu-the-first/paysplit-backend/internal/httpapi"
 	"github.com/emmydu-the-first/paysplit-backend/internal/providers/prembly"
+	"github.com/emmydu-the-first/paysplit-backend/internal/providers/paystack"
 )
 
 func main() {
@@ -53,6 +54,7 @@ func main() {
 			JWTIssuer: cfg.JWTIssuer,
 			JWTAccessTokenTTL: cfg.JWTAccessTokenTTL,
 			KYCProvider: prembly.NewClient(cfg.PremblyAPIKey, cfg.PremblyBaseURL, 15*time.Second),
+			PaymentProvider: paystack.NewClient(cfg.PaystackSecretKey, cfg.PaystackBaseURL, 20*time.Second),
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       cfg.ReadTimeout,
