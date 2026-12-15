@@ -118,3 +118,14 @@ func TestConfiguredRequiresSandboxKey(t *testing.T) {
 		t.Fatal("provider with a sandbox API key should be configured")
 	}
 }
+
+func TestProviderRejectsLiveKey(t *testing.T) {
+	client := NewClient("live_secret_key", "https://example.invalid", time.Second)
+	if client.Configured() {
+		t.Fatal("live Prembly key must not configure sandbox adapter")
+	}
+	_, err := client.VerifyIdentity(context.Background(), verification.IdentityBVN, "12345678901")
+	if err != ErrNotConfigured {
+		t.Fatalf("error = %v, want ErrNotConfigured", err)
+	}
+}
