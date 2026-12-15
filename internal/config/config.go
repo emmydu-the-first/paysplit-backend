@@ -1,0 +1,66 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"time"
+)
+
+type Config struct {
+	Environment     string
+	Port            string
+	DatabaseURL     string
+	ReadTimeout     time.Duration
+	WriteTimeout    time.Duration
+	ShutdownTimeout time.Duration
+}
+
+func Load() (Config, error) {
+	cfg := Config{
+		Environment:     getEnv("APP_ENV", "development"),
+		Port:            getEnv("APP_PORT", "8080"),
+		DatabaseURL:     os.Getenv("DATABASE_URL"),
+		ReadTimeout:     10 * time.Second,
+		WriteTimeout:    15 * time.Second,
+		ShutdownTimeout: 10 * time.Second,
+	}
+
+	var err error
+	if cfg.ReadTimeout, err = durationEnv("APP_READ_TIMEOUT", cfg.ReadTimeout); err != nil {
+		return Config{}, err
+	}
+	if cfg.WriteTimeout, err = durationEnv("APP_WRITE_TIMEOUT", cfg.WriteTimeout); err != nil {
+		return Config{}, err
+	}
+	if cfg.ShutdownTimeout, err = durationEnv("APP_SHUTDOWN_TIMEOUT", cfg.ShutdownTimeout); err != nil {
+		return Config{}, err
+	}
+	if cfg.Environment != "development" && cfg.Environment != "test" && cfg.Environment != "production" {
+		return Config{}, fmt.Errorf("APP_ENV must be development, test, or production")
+	}
+	port, err := strconv.Atoi(cfg.Port)
+	if err != nil || port < 1 || port > 65535 {
+		return Config{}, fmt.Errorf("APP_PORT must be a valid TCP port")
+	}
+	return cfg, nil
+}
+
+func getEnv(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func durationEnv(key string, fallback time.Duration) (time.Duration, error) {
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback, nil
+	}
+	parsed, err := time.ParseDuration(value)
+	if err != nil || parsed <= 0 {
+		return 0, fmt.Errorf("%s must be a positive duration", key)
+	}
+	return parsed, nil
+}
