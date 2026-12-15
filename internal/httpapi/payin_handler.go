@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/emmydu-the-first/paysplit-backend/internal/providers/payments"
@@ -23,17 +23,16 @@ type PayInHandler struct {
 type createPayInRequest struct {
 	AmountKobo int64  `json:"amount_kobo" binding:"required"`
 	Currency   string `json:"currency"`
-	CallbackURL string `json:"callback_url"`
 }
 
 type payInResponse struct {
-	ID                string `json:"id"`
-	Reference         string `json:"reference"`
-	AmountKobo        int64  `json:"amount_kobo"`
-	Currency          string `json:"currency"`
-	Status            string `json:"status"`
-	AuthorizationURL  string `json:"authorization_url"`
-	AccessCode        string `json:"access_code"`
+	ID               string `json:"id"`
+	Reference        string `json:"reference"`
+	AmountKobo       int64  `json:"amount_kobo"`
+	Currency         string `json:"currency"`
+	Status           string `json:"status"`
+	AuthorizationURL string `json:"authorization_url,omitempty"`
+	AccessCode       string `json:"access_code,omitempty"`
 }
 
 func NewPayInHandler(db *pgxpool.Pool, provider payments.Provider) *PayInHandler {
@@ -49,6 +48,12 @@ func (h *PayInHandler) Create(c *gin.Context) {
 	if !ok {
 		return
 	}
+	idempotencyKey := strings.TrimSpace(c.GetHeader("Idempotency-Key"))
+	if len(idempotencyKey) < 8 || len(idempotencyKey) > 128 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Idempotency-Key header must be between 8 and 128 characters"})
+		return
+	}
+
 	var request createPayInRequest
 	if err := c.ShouldBindJSON(&request); err != nil || request.AmountKobo <= 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "amount_kobo must be greater than zero"})
@@ -90,11 +95,34 @@ func (h *PayInHandler) Create(c *gin.Context) {
 	}
 	var payInID string
 	err = h.db.QueryRow(c.Request.Context(), `
-		INSERT INTO payins (user_id, wallet_id, provider, provider_reference, amount_kobo, currency, status)
-		VALUES ($1::text::uuid, $2::text::uuid, 'paystack', $3, $4, 'NGN', 'pending')
+		INSERT INTO payins
+			(user_id, wallet_id, provider, provider_reference, idempotency_key, amount_kobo, currency, status)
+		VALUES ($1::text::uuid, $2::text::uuid, 'paystack', $3, $4, $5, 'NGN', 'pending')
 		RETURNING id::text
-	`, userID, walletID, reference, request.AmountKobo).Scan(&payInID)
+	`, userID, walletID, reference, idempotencyKey, request.AmountKobo).Scan(&payInID)
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			var existing payInResponse
+			loadErr := h.db.QueryRow(c.Request.Context(), `
+				SELECT id::text, provider_reference, amount_kobo, currency, status,
+				       COALESCE(provider_metadata->>'authorization_url', ''),
+				       COALESCE(provider_metadata->>'access_code', '')
+				FROM payins
+				WHERE user_id::text = $1 AND idempotency_key = $2
+			`, userID, idempotencyKey).Scan(
+				&existing.ID, &existing.Reference, &existing.AmountKobo, &existing.Currency,
+				&existing.Status, &existing.AuthorizationURL, &existing.AccessCode,
+			)
+			if loadErr == nil {
+				if existing.AmountKobo != request.AmountKobo || existing.Currency != currency {
+					c.JSON(http.StatusConflict, gin.H{"error": "Idempotency-Key was already used with a different request"})
+					return
+				}
+				c.JSON(http.StatusOK, gin.H{"payin": existing})
+				return
+			}
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create payment record"})
 		return
 	}
@@ -104,7 +132,6 @@ func (h *PayInHandler) Create(c *gin.Context) {
 		AmountKobo: request.AmountKobo,
 		Currency: currency,
 		Reference: reference,
-		CallbackURL: strings.TrimSpace(request.CallbackURL),
 	})
 	if err != nil {
 		_, _ = h.db.Exec(c.Request.Context(), `
@@ -118,6 +145,27 @@ func (h *PayInHandler) Create(c *gin.Context) {
 			UPDATE payins SET status = 'failed', updated_at = now() WHERE id::text = $1
 		`, payInID)
 		c.JSON(http.StatusBadGateway, gin.H{"error": "payment provider returned an unexpected reference"})
+		return
+	}
+	if result.AuthorizationURL == "" {
+		_, _ = h.db.Exec(c.Request.Context(), `
+			UPDATE payins SET status = 'failed', updated_at = now() WHERE id::text = $1
+		`, payInID)
+		c.JSON(http.StatusBadGateway, gin.H{"error": "payment provider did not return a checkout URL"})
+		return
+	}
+
+	_, err = h.db.Exec(c.Request.Context(), `
+		UPDATE payins
+		SET provider_metadata = jsonb_build_object(
+			'authorization_url', $2,
+			'access_code', $3
+		),
+		updated_at = now()
+		WHERE id::text = $1
+	`, payInID, result.AuthorizationURL, result.AccessCode)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save payment session"})
 		return
 	}
 
@@ -141,5 +189,3 @@ func newPaymentReference() (string, error) {
 	}
 	return "ps_" + hex.EncodeToString(random), nil
 }
-
-var _ context.Context
