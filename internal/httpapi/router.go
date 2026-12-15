@@ -60,10 +60,21 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	api.POST("/auth/login", authHandler.Login)
 	if authService != nil {
 		api.GET("/auth/me", authService.Middleware(), authHandler.Me)
+
+		splitHandler := NewSplitHandler(deps.DB)
+		api.GET("/split-rules", authService.Middleware(), splitHandler.List)
+		api.POST("/split-rules", authService.Middleware(), splitHandler.Create)
+		api.DELETE("/split-rules/:id", authService.Middleware(), splitHandler.Delete)
+		api.POST("/split-rules/preview", authService.Middleware(), splitHandler.Preview)
 	} else {
-		api.GET("/auth/me", func(c *gin.Context) {
+		unavailable := func(c *gin.Context) {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "authentication service is not configured"})
-		})
+		}
+		api.GET("/auth/me", unavailable)
+		api.GET("/split-rules", unavailable)
+		api.POST("/split-rules", unavailable)
+		api.DELETE("/split-rules/:id", unavailable)
+		api.POST("/split-rules/preview", unavailable)
 	}
 
 	return router
