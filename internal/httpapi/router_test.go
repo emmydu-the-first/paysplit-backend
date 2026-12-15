@@ -48,3 +48,16 @@ func TestVersionedStatus(t *testing.T) {
 		t.Fatalf("unexpected response body: %s", response.Body.String())
 	}
 }
+
+func TestAuthRegistrationUnavailableWithoutDatabase(t *testing.T) {
+	router := NewRouter(Dependencies{})
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", strings.NewReader(`{"email":"test@example.com","full_name":"Test User","password":"correct-horse-battery"}`))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusServiceUnavailable)
+	}
+}
