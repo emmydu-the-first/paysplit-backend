@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/emmydu-the-first/paysplit-backend/internal/auth"
+	"github.com/emmydu-the-first/paysplit-backend/internal/encryption"
 	"github.com/emmydu-the-first/paysplit-backend/internal/kyc"
 	"github.com/emmydu-the-first/paysplit-backend/internal/providers/verification"
 	"github.com/emmydu-the-first/paysplit-backend/internal/providers/payments"
@@ -21,6 +22,7 @@ type Dependencies struct {
 	JWTAccessTokenTTL time.Duration
 	KYCProvider       verification.Provider
 	PaymentProvider   payments.Provider
+	BeneficiaryCipher *encryption.Cipher
 }
 
 func NewRouter(deps Dependencies) *gin.Engine {
@@ -75,6 +77,11 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		api.DELETE("/split-rules/:id", authService.Middleware(), splitHandler.Delete)
 		api.POST("/split-rules/preview", authService.Middleware(), splitHandler.Preview)
 
+		beneficiaryHandler := NewBeneficiaryHandler(deps.DB, deps.PaymentProvider, deps.BeneficiaryCipher)
+		api.GET("/beneficiaries", authService.Middleware(), beneficiaryHandler.List)
+		api.POST("/beneficiaries", authService.Middleware(), beneficiaryHandler.Create)
+		api.DELETE("/beneficiaries/:id", authService.Middleware(), beneficiaryHandler.Delete)
+
 		payInHandler := NewPayInHandler(deps.DB, deps.PaymentProvider)
 		api.POST("/payments/payins", authService.Middleware(), payInHandler.Create)
 
@@ -96,6 +103,9 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		api.POST("/kyc/liveness", unavailable)
 		api.GET("/kyc/status", unavailable)
 		api.POST("/payments/payins", unavailable)
+		api.GET("/beneficiaries", unavailable)
+		api.POST("/beneficiaries", unavailable)
+		api.DELETE("/beneficiaries/:id", unavailable)
 	}
 
 	return router
