@@ -18,7 +18,7 @@ import (
 
 var (
 	ErrNotConfigured = verification.ErrProviderNotConfigured
-	ErrInvalidInput  = errors.New("invalid identity verification input")
+	ErrInvalidInput  = verification.ErrInvalidInput
 )
 
 var elevenDigits = regexp.MustCompile(`^\d{11}$`)
