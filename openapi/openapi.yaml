@@ -1,0 +1,88 @@
+openapi: 3.1.0
+info:
+  title: PaySplit API
+  version: 1.0.0
+  description: |
+    Versioned API contract for PaySplit. Financial amounts are integer minor
+    units (kobo for NGN). This contract is expanded as endpoints are implemented.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+tags:
+  - name: Health
+  - name: System
+paths:
+  /health/live:
+    get:
+      tags: [Health]
+      operationId: getLiveness
+      summary: Check whether the API process is alive
+      responses:
+        "200":
+          description: API process is running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Liveness"
+  /health/ready:
+    get:
+      tags: [Health]
+      operationId: getReadiness
+      summary: Check whether the API can serve requests
+      responses:
+        "200":
+          description: API and database are ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "503":
+          description: A required dependency is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+  /api/v1/status:
+    get:
+      tags: [System]
+      operationId: getApiStatus
+      summary: Get API name and version
+      responses:
+        "200":
+          description: API status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiStatus"
+components:
+  schemas:
+    Liveness:
+      type: object
+      required: [status, service]
+      properties:
+        status:
+          type: string
+          const: ok
+        service:
+          type: string
+          const: paysplit-api
+    Readiness:
+      type: object
+      required: [status, database]
+      properties:
+        status:
+          type: string
+          enum: [ready, not_ready]
+        database:
+          type: string
+          enum: [connected, unavailable, not_configured]
+    ApiStatus:
+      type: object
+      required: [name, version]
+      properties:
+        name:
+          type: string
+          const: PaySplit API
+        version:
+          type: string
+          const: v1
