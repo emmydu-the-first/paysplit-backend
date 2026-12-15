@@ -74,7 +74,7 @@ func (s *Service) Register(ctx context.Context, email, fullName, password string
 	for _, walletType := range []string{"main", "savings"} {
 		_, err = tx.Exec(ctx, `
 			INSERT INTO wallets (user_id, currency, wallet_type)
-			VALUES ($1, 'NGN', $2)
+			VALUES ($1::uuid, 'NGN', $2)
 		`, user.ID, walletType)
 		if err != nil {
 			return User{}, "", fmt.Errorf("create %s wallet: %w", walletType, err)
@@ -85,7 +85,7 @@ func (s *Service) Register(ctx context.Context, email, fullName, password string
 		_, err = tx.Exec(ctx, `
 			INSERT INTO ledger_accounts
 				(owner_user_id, account_code, account_name, account_type, normal_balance, currency)
-			VALUES ($1, $2, $3, 'liability', 'credit', 'NGN')
+			VALUES ($1::uuid, $2, $3, 'liability', 'credit', 'NGN')
 		`, user.ID, accountCode, accountName)
 		if err != nil {
 			return User{}, "", fmt.Errorf("create %s ledger account: %w", walletType, err)
