@@ -272,6 +272,24 @@ paths:
         "404":
           description: Beneficiary not found
   /api/v1/transfers:
+    get:
+      tags: [Transfers]
+      operationId: listTransfers
+      summary: List the authenticated user's transfer history
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Most recent 100 transfers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transfers:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Transfer"
     post:
       tags: [Transfers]
       operationId: createTransfer
@@ -326,6 +344,24 @@ paths:
         "503":
           description: Paystack test provider is not configured
   /api/v1/payments/payins:
+    get:
+      tags: [Payments]
+      operationId: listPayIns
+      summary: List the authenticated user's recent pay-ins
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Most recent 100 pay-ins
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payins:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PayIn"
     post:
       tags: [Payments]
       operationId: initializePayIn
