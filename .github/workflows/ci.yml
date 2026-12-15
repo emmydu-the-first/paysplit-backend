@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  GOTOOLCHAIN: local
+
 jobs:
   test:
     name: Test and vet
@@ -24,7 +27,7 @@ jobs:
           cache: true
 
       - name: Download dependencies
-        run: go mod tidy
+        run: go mod download
 
       - name: Run tests
         run: go test -race -coverprofile=coverage.out ./...
