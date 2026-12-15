@@ -22,16 +22,16 @@ type Rule struct {
 }
 
 type Allocation struct {
-	RuleID       string
-	Priority     int
-	AmountKobo   int64
+	RuleID     string `json:"rule_id"`
+	Priority   int    `json:"priority"`
+	AmountKobo int64  `json:"amount_kobo"`
 }
 
 type Result struct {
-	Allocations       []Allocation
-	GrossAmountKobo   int64
-	AllocatedKobo     int64
-	UnallocatedKobo   int64
+	Allocations     []Allocation `json:"allocations"`
+	GrossAmountKobo int64        `json:"gross_amount_kobo"`
+	AllocatedKobo   int64        `json:"allocated_kobo"`
+	UnallocatedKobo int64        `json:"unallocated_kobo"`
 }
 
 var (
