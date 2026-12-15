@@ -48,3 +48,11 @@ func TestLoadRejectsInvalidPort(t *testing.T) {
 		t.Fatal("expected invalid port to fail")
 	}
 }
+
+func TestLoadRejectsShortJWTSecret(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("JWT_SECRET", "too-short")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected short JWT_SECRET to fail")
+	}
+}
