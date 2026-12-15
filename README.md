@@ -1,175 +1,196 @@
 # PaySplit Backend
 
-A Go-based fintech backend for automated salary splitting, identity verification, payment processing, and double-entry transaction management.
+A Go-based fintech backend for salary splitting, identity verification, payment processing, and double-entry transaction management. Built for the PaySplit backend-engineering assessment.
 
-> **Assessment mode:** All payment activity must use provider sandbox/test credentials. This application must never initiate real-money transfers during development or assessment.
-
-## Technology
-
-- Language: Go
-- HTTP API: Gin
-- Database: Supabase PostgreSQL
-- Database driver: pgx
-- Payments: Paystack test environment
-- Identity verification: Prembly sandbox for BVN, NIN, and selfie liveness
-- API contract: OpenAPI
-- Deployment: Render (planned)
+> **Sandbox only:** PaySplit is configured to reject live Paystack and Prembly API keys. Do not use real-money credentials or real identity data during this assessment.
 
 ## Current implementation
 
-- Go API entrypoint with graceful shutdown.
-- Environment-based configuration and local .env loading.
-- Gin router with liveness and database-readiness endpoints.
-- PostgreSQL connection pool using pgx.
-- Configuration validation and HTTP route unit tests.
+- Gin HTTP API with health checks, graceful shutdown, environment validation, and OpenAPI 3.1 contract.
+- Email/password registration and login using bcrypt and short-lived HS256 JWT access tokens.
+- Atomic account creation: each new user receives a main wallet and a savings wallet, each linked to a ledger liability account.
+- Prembly sandbox adapter for Nigerian BVN and NIN verification plus selfie liveness checks.
+- Explicit consent capture for identity, biometric, and bank-account verification. Raw BVN/NIN values and selfie images are not stored by PaySplit.
+- Paystack test-mode adapter for payment initialization, bank-account resolution, transfer recipients, transfers, status verification, and HMAC-SHA512 webhook signature verification.
+- Idempotent pay-in initialization and webhook event processing. Successful pay-ins are credited through balanced double-entry ledger entries.
+- AES-256-GCM encryption for saved beneficiary account numbers. Only the last four digits are returned by the API.
+- Beneficiary creation with Paystack account resolution, recipient registration, request idempotency, and safe disable behavior.
+- Deterministic split calculation in integer kobo: fixed rules are allocated first; percentage rules use the post-fixed remainder; percentage totals over 100% are rejected; largest-remainder rounding is used when percentage rules total exactly 100%.
 - Authenticated split-rule creation, listing, deletion, and preview endpoints.
-- Prembly sandbox adapter for BVN/NIN verification and selfie liveness, with normalized results and explicit consent recording.
-- Paystack test-mode adapter for pay-ins, bank-account resolution, transfer recipients, transfers, status verification, and raw-body webhook signature verification.
-- Idempotent pay-in initialization and signed webhook handling that posts successful deposits through balanced double-entry ledger entries.
-- Deterministic split calculation using integer kobo, fixed-first allocation, percentage allocation against the post-fixed remainder, stable priority ordering, and largest-remainder rounding when percentage rules total 100%.
-- Initial SQL migrations for KYC, wallets, split rules, pay-ins, transfers, execution cycles, audit logs, and the financial ledger.
-- OpenAPI 3.1 contract for the currently implemented endpoints.
-- GitHub Actions CI running race-enabled tests and static analysis.
+- KYC-gated transfers with wallet-balance checks, idempotency, ledger reservation, and reversal entries for failed or reversed transfers.
+- Database protections that prevent unbalanced ledger transactions from being posted and prevent mutation of posted transactions or entries.
+- GitHub Actions workflow for Go tests and static analysis.
 
-Authentication, provider integrations, ledger posting services, transfer orchestration, webhook processing, and scheduler are the next implementation milestones.
+## Remaining milestones
 
-## Project structure
+The current repository is a working backend foundation, not the finished assessment submission. Remaining work includes the automatic monthly scheduler and missed-run recovery, full salary split execution orchestration, transaction history and statements, notifications, KYC tier limits, reconciliation jobs, deployment, and an end-to-end sandbox demo. Provider credentials and Supabase migrations still need to be configured and exercised against the user's sandbox accounts.
+
+## Technology
+
+- **Language:** Go
+- **HTTP:** Gin
+- **Database:** Supabase PostgreSQL
+- **Payments:** Paystack test mode
+- **Identity verification:** Prembly sandbox
+- **Authentication:** bcrypt + JWT
+- **Ledger:** PostgreSQL double-entry journal
+- **API contract:** OpenAPI 3.1
+- **CI:** GitHub Actions
+
+## Repository layout
 
 ```
 .
 ├── cmd/api/main.go
 ├── internal/
-│   ├── kyc/service.go
-│   ├── providers/
-│   │   ├── payments/provider.go
-│   │   ├── paystack/client.go
-│   │   ├── paystack/client_test.go
-│   │   ├── prembly/client.go
-│   │   └── verification/provider.go
 │   ├── auth/
-│   │   ├── middleware.go
-│   │   ├── service.go
-│   │   └── service_test.go
 │   ├── config/
-│   │   ├── config.go
-│   │   └── config_test.go
+│   ├── encryption/
 │   ├── httpapi/
-│   │   ├── auth_handler.go
-│   │   ├── router.go
-│   │   ├── router_test.go
-│   │   └── split_handler.go
+│   ├── kyc/
+│   ├── providers/
+│   │   ├── payments/
+│   │   ├── paystack/
+│   │   ├── prembly/
+│   │   └── verification/
 │   └── split/
-│       ├── engine.go
-│       └── engine_test.go
 ├── migrations/
 │   ├── 001_initial_schema.sql
 │   └── 002_payments_and_execution.sql
 ├── openapi/openapi.yaml
 ├── .github/workflows/ci.yml
 ├── .env.example
-├── .gitignore
 ├── go.mod
 └── README.md
 ```
 
 ## Requirements
 
-- Go 1.24 or later
-- Supabase project (PostgreSQL)
-- Paystack developer account with a test secret key (sk_test_...)
-- Prembly developer account with a sandbox secret key (test_sk_...)
+- Go 1.24 or newer
+- A Supabase PostgreSQL project
+- Paystack developer account with a **test** secret key beginning with `sk_test_`
+- Prembly developer account with a **sandbox** secret key beginning with `test_sk_`
 
 ## Local setup
 
-1. Clone the repository:
+1. Clone the repository and enter the project directory.
 
    ```bash
    git clone https://github.com/emmydu-the-first/paysplit-backend.git
    cd paysplit-backend
    ```
 
-2. Create your local environment file:
+2. Copy the environment template.
 
    ```bash
    cp .env.example .env
    ```
 
-3. Set DATABASE_URL in .env using the connection string from Supabase Dashboard -> Project Settings -> Database. Keep the database password private. For hosted environments, select the Supabase connection option supported by the host's network.
+3. Set `DATABASE_URL` using the connection string from Supabase Dashboard → Project Settings → Database. Keep the database password private.
 
-4. Apply the SQL files in migrations/ in numerical order using the Supabase SQL Editor. Do not apply a migration twice unless it is explicitly written to be safely repeatable.
+4. Set the provider sandbox credentials:
+   - `PAYSTACK_SECRET_KEY`: test key only (`sk_test_...`).
+   - `PREMBLY_API_KEY`: sandbox key only (`test_sk_...`).
+   - `PREMBLY_BASE_URL`: normally `https://api.prembly.com`.
 
-5. Add your Prembly sandbox key to PREMBLY_API_KEY in .env. Never use a live key during this assessment.
+5. Generate an AES-256 key for beneficiary account encryption and place its Base64 value in `BENEFICIARY_ENCRYPTION_KEY`.
 
-6. Install dependencies and run tests:
+   ```bash
+   openssl rand -base64 32
+   ```
+
+6. Set a private JWT secret of at least 32 characters in `JWT_SECRET`. Do not use the development fallback in production.
+
+7. Apply the SQL files in `migrations/` in numerical order using the Supabase SQL Editor. Apply each migration once, and review the SQL before execution.
+
+8. Install dependencies and run tests.
 
    ```bash
    go mod tidy
-   go test ./...
+   go test -race ./...
+   go vet ./...
    ```
 
-7. Start the API:
+9. Start the API.
 
    ```bash
    go run ./cmd/api
    ```
 
-The API listens on port 8080 by default.
+The API listens on `http://localhost:8080` by default.
 
-## Authentication endpoints
+## API endpoints
 
-- POST /api/v1/auth/register - create an account, main wallet, savings wallet, and associated ledger accounts.
-- POST /api/v1/auth/login - verify credentials and issue a JWT access token.
-- GET /api/v1/auth/me - return the authenticated user. Send the token as `Authorization: Bearer <token>`.
-- GET /api/v1/split-rules - list the user's rules.
-- POST /api/v1/split-rules - create a fixed or percentage rule.
-- DELETE /api/v1/split-rules/{id} - delete a rule.
-- POST /api/v1/split-rules/preview - preview active rules against a gross amount in kobo.
-- POST /api/v1/payments/payins - initialize a Paystack test-mode pay-in; include an Idempotency-Key header.
-- POST /webhooks/paystack - receive signed Paystack webhook events; this endpoint is public and verifies the raw-body HMAC signature.
-- POST /api/v1/kyc/identity - verify a BVN or NIN; request consent is required.
-- POST /api/v1/kyc/liveness - check a selfie image; request consent is required.
-- GET /api/v1/kyc/status - report identity, liveness, and overall KYC completion.
+All routes under `/api/v1` except the status and health endpoints require authentication where noted.
 
-Passwords are hashed with bcrypt. Access tokens are signed with HS256 and expire after the configured JWT_ACCESS_TOKEN_TTL. Production must set its own JWT_SECRET (at least 32 characters); never use the development fallback in production.
+### Health and status
 
-## Health endpoints
+- `GET /health/live`
+- `GET /health/ready`
+- `GET /api/v1/status`
 
-- GET /health/live - confirms that the process is running.
-- GET /health/ready - checks that the database is configured and reachable.
-- GET /api/v1/status - returns API name and version.
+### Authentication
 
-## Configuration
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `GET /api/v1/auth/me` — requires `Authorization: Bearer <token>`
 
-See .env.example for the environment variable template.
+### KYC
 
-Never commit .env, provider secrets, database passwords, private keys, or production credentials.
+- `POST /api/v1/kyc/identity` — BVN or NIN; requires `consent: true`.
+- `POST /api/v1/kyc/liveness` — selfie image; requires `consent: true`.
+- `GET /api/v1/kyc/status`
 
-## Paystack sandbox notes
+A user is considered KYC-complete only after one identity verification (BVN or NIN) and a liveness check are both verified. Transfers are blocked until then.
 
-Pay-in initialization is wired to the test API. The webhook handler verifies the raw body signature before accepting events and credits the main wallet only through a balanced ledger transaction. Paystack's test documentation describes test transfers using test bank details; however, Paystack also documents that transfer access is restricted to registered businesses. We will verify transfer access against the connected sandbox account before treating disbursements as complete.
+### Beneficiaries
 
-## Split calculation policy
+- `GET /api/v1/beneficiaries`
+- `POST /api/v1/beneficiaries` — requires an `Idempotency-Key` header and `consent: true`.
+- `DELETE /api/v1/beneficiaries/{id}` — disables the beneficiary and deactivates rules that use it.
 
-- All money values are integer kobo; floating-point arithmetic is not used.
-- Fixed rules are summed and allocated first.
-- Percentage rules are calculated against the amount remaining after fixed allocations.
-- Rules are returned in ascending priority order; ties are resolved by rule ID.
-- Percentage totals above 100% and fixed allocations above the available amount are rejected.
-- If percentage rules total exactly 100%, leftover kobo from rounding is distributed using the largest-remainder method. If they total less than 100%, the unallocated remainder stays in the main wallet.
+### Split rules
 
-## Financial correctness principles
+- `GET /api/v1/split-rules`
+- `POST /api/v1/split-rules`
+- `DELETE /api/v1/split-rules/{id}`
+- `POST /api/v1/split-rules/preview`
 
-The database schema uses explicit currency codes, idempotency records, and a double-entry ledger. A ledger transaction cannot be posted unless its debit and credit totals balance and its entries use matching currencies. Posted ledger transactions and their entries are immutable; corrections must use a separate reversal transaction. Wallet balances will be derived from ledger activity rather than independently edited balance fields.
+### Payments and transfers
 
-## Security
+- `POST /api/v1/payments/payins` — initialize a Paystack test-mode pay-in; requires an `Idempotency-Key` header.
+- `POST /api/v1/transfers` — disburse to a verified beneficiary; requires KYC completion and an `Idempotency-Key` header.
+- `POST /webhooks/paystack` — public webhook endpoint. It verifies the raw request body against the `x-paystack-signature` header before processing.
 
-- Use sandbox credentials only during this assessment.
-- Keep secrets in environment variables, never in source control.
-- Do not log authentication tokens, bank details, BVN, NIN, selfie images, or other sensitive identity data.
-- PaySplit does not persist raw BVN/NIN numbers or selfie images; it stores normalized verification status and consent metadata.
-- Verify provider webhook signatures before processing events.
-- Enforce idempotency and database transaction boundaries around financial operations.
+See `openapi/openapi.yaml` for request and response schemas.
 
-## License
+## Financial and security rules
 
-No license has been selected yet.
+- Store money as integer minor units: kobo for NGN. Do not use floating-point values for money.
+- All ledger transactions must balance debits and credits before posting.
+- Posted ledger transactions and entries are immutable. Corrections use a separate reversal transaction.
+- Wallet balances are derived from posted ledger entries, not mutable balance columns.
+- Pay-in and transfer requests use idempotency keys. Webhook events are signature-verified and deduplicated.
+- Transfers reserve wallet funds in the ledger before the provider call. Failed or reversed transfers create a separate reversing journal.
+- KYC and bank-account checks require explicit consent.
+- Raw BVN/NIN values, selfie images, full bank account numbers, access tokens, and secret keys must never be written to application logs.
+- Beneficiary account numbers are encrypted at rest with AES-256-GCM. The encryption key must be backed up securely; losing it makes stored beneficiary numbers unrecoverable.
+- The API rejects live Paystack and Prembly keys to keep assessment activity in sandbox mode.
+
+## Paystack transfer access caveat
+
+Paystack's documentation describes test-mode transfers, but also states that transfer functionality is restricted to registered businesses. Transfer access must be confirmed with the connected Paystack account. If the account cannot initiate sandbox transfers, the adapter remains in place but the end-to-end disbursement demo cannot be claimed complete.
+
+## Sandbox testing
+
+Use provider-issued sandbox test data only. Do not submit a real BVN, NIN, selfie, bank account, or live payment credential to a sandbox workflow. Prembly's sandbox responses are simulated test results, not real identity confirmation.
+
+## Deployment
+
+The service can be deployed to a Go-compatible host such as Render. Configure the environment variables in the hosting dashboard; never commit `.env` or real credentials. Configure the Paystack webhook URL as:
+
+```
+https://YOUR_DEPLOYED_HOST/webhooks/paystack
+```
+
+Set `APP_ENV=production`, a unique `JWT_SECRET`, `DATABASE_URL`, `BENEFICIARY_ENCRYPTION_KEY`, and sandbox-only provider keys. The service will refuse to start with a placeholder JWT secret or live provider key.
