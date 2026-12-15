@@ -21,7 +21,10 @@ A Go-based fintech backend for automated salary splitting, identity verification
 - Environment-based configuration and local .env loading.
 - Gin router with liveness and database-readiness endpoints.
 - PostgreSQL connection pool using pgx.
-- Configuration validation and unit tests.
+- Configuration validation and HTTP route unit tests.
+- Initial SQL migrations for KYC, wallets, split rules, pay-ins, transfers, execution cycles, audit logs, and the financial ledger.
+- OpenAPI 3.1 contract for the currently implemented endpoints.
+- GitHub Actions CI running race-enabled tests and static analysis.
 
 Authentication, KYC, the split engine, immutable ledger, transfers, webhooks, and scheduler are planned next.
 
@@ -36,6 +39,10 @@ Authentication, KYC, the split engine, immutable ledger, transfers, webhooks, an
 │   │   └── config_test.go
 │   └── httpapi/router.go
 ├── migrations/
+│   ├── 001_initial_schema.sql
+│   └── 002_payments_and_execution.sql
+├── openapi/openapi.yaml
+├── .github/workflows/ci.yml
 ├── .env.example
 ├── .gitignore
 ├── go.mod
@@ -65,14 +72,16 @@ Authentication, KYC, the split engine, immutable ledger, transfers, webhooks, an
 
 3. Set DATABASE_URL in .env using the connection string from Supabase Dashboard -> Project Settings -> Database. Keep the database password private. For hosted environments, select the Supabase connection option supported by the host's network.
 
-4. Install dependencies and run tests:
+4. Apply the SQL files in migrations/ in numerical order using the Supabase SQL Editor. Do not apply a migration twice unless it is explicitly written to be safely repeatable.
+
+5. Install dependencies and run tests:
 
    ```bash
    go mod tidy
    go test ./...
    ```
 
-5. Start the API:
+6. Start the API:
 
    ```bash
    go run ./cmd/api
