@@ -56,6 +56,9 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		c.JSON(http.StatusOK, gin.H{"name": "PaySplit API", "version": "v1"})
 	})
 
+	webhookHandler := NewPaystackWebhookHandler(deps.DB, deps.PaymentProvider)
+	router.POST("/webhooks/paystack", webhookHandler.Handle)
+
 	var authService *auth.Service
 	if deps.DB != nil && len(deps.JWTSecret) >= 32 && deps.JWTIssuer != "" && deps.JWTAccessTokenTTL > 0 {
 		authService = auth.NewService(deps.DB, deps.JWTSecret, deps.JWTIssuer, deps.JWTAccessTokenTTL)
