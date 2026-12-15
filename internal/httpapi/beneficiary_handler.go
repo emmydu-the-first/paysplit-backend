@@ -30,6 +30,7 @@ type createBeneficiaryRequest struct {
 	AccountNumber string `json:"account_number" binding:"required"`
 	BankCode      string `json:"bank_code" binding:"required"`
 	BankName      string `json:"bank_name"`
+	Consent       bool   `json:"consent"`
 }
 
 type beneficiaryResponse struct {
@@ -101,6 +102,10 @@ func (h *BeneficiaryHandler) Create(c *gin.Context) {
 	var request createBeneficiaryRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "account_number and bank_code are required"})
+		return
+	}
+	if !request.Consent {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "consent is required before verifying bank account details"})
 		return
 	}
 	accountNumber := strings.TrimSpace(request.AccountNumber)
