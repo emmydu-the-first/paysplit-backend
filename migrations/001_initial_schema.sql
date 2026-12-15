@@ -125,6 +125,10 @@ CREATE TABLE IF NOT EXISTS ledger_accounts (
 CREATE INDEX IF NOT EXISTS ledger_accounts_owner_idx
     ON ledger_accounts (owner_user_id, currency);
 
+ALTER TABLE wallets
+    ADD COLUMN IF NOT EXISTS ledger_account_id UUID UNIQUE
+    REFERENCES ledger_accounts(id);
+
 CREATE TABLE IF NOT EXISTS ledger_transactions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     transaction_type TEXT NOT NULL,
@@ -227,7 +231,7 @@ BEGIN
         WHERE id = NEW.transaction_id
         FOR UPDATE;
         IF current_status = 'posted' THEN
-            RAISE EXCEPTION 'entries belonging to a posted or reversed ledger transaction are immutable';
+            RAISE EXCEPTION 'entries belonging to a posted ledger transaction are immutable';
         END IF;
         RETURN NEW;
     END IF;
