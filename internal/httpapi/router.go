@@ -88,11 +88,13 @@ func NewRouter(deps Dependencies) *gin.Engine {
 
 		payInHandler := NewPayInHandler(deps.DB, deps.PaymentProvider)
 		api.POST("/payments/payins", authService.Middleware(), payInHandler.Create)
+		api.GET("/payments/payins", authService.Middleware(), payInHandler.List)
 
 		kycService := kyc.NewService(deps.DB, deps.KYCProvider)
 		kycHandler := NewKYCHandler(kycService)
 		transferHandler := NewTransferHandler(deps.DB, deps.PaymentProvider, kycService)
 		api.POST("/transfers", authService.Middleware(), transferHandler.Create)
+		api.GET("/transfers", authService.Middleware(), transferHandler.List)
 		api.POST("/kyc/identity", authService.Middleware(), kycHandler.VerifyIdentity)
 		api.POST("/kyc/liveness", authService.Middleware(), kycHandler.CheckLiveness)
 		api.GET("/kyc/status", authService.Middleware(), kycHandler.Status)
@@ -109,7 +111,9 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		api.POST("/kyc/liveness", unavailable)
 		api.GET("/kyc/status", unavailable)
 		api.POST("/payments/payins", unavailable)
+		api.GET("/payments/payins", unavailable)
 		api.POST("/transfers", unavailable)
+		api.GET("/transfers", unavailable)
 		api.GET("/beneficiaries", unavailable)
 		api.POST("/beneficiaries", unavailable)
 		api.DELETE("/beneficiaries/:id", unavailable)
