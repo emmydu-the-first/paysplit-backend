@@ -278,18 +278,26 @@ func (h *TransferHandler) Create(c *gin.Context) {
 			return
 		}
 	}
-	_, err = h.db.Exec(c.Request.Context(), `
+	tag, err := h.db.Exec(c.Request.Context(), `
 		UPDATE transfers
 		SET provider_transfer_code = NULLIF($2, ''),
 		    status = $3,
 		    failure_reason = CASE WHEN $3 = 'pending' THEN 'awaiting_provider_confirmation' ELSE NULL END,
 		    completed_at = CASE WHEN $3 IN ('successful', 'failed', 'reversed') THEN now() ELSE NULL END,
 		    updated_at = now()
-		WHERE id::text = $1
+		WHERE id::text = $1 AND status NOT IN ('successful', 'failed', 'reversed')
 	`, transferID, providerResult.TransferCode, status)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not update transfer status"})
 		return
+	}
+	if tag.RowsAffected() == 0 {
+		if err := h.db.QueryRow(c.Request.Context(), `
+			SELECT status FROM transfers WHERE id::text = $1
+		`, transferID).Scan(&status); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not reload final transfer status"})
+			return
+		}
 	}
 
 	c.JSON(http.StatusCreated, gin.H{"transfer": transferResponse{
@@ -346,6 +354,15 @@ func reverseTransferFunds(ctx context.Context, db *pgxpool.Pool, transferID, fin
 		return err
 	}
 	if status == "failed" || status == "reversed" {
+		if status == "failed" && finalStatus == "reversed" {
+			_, err = tx.Exec(ctx, `UPDATE transfers SET status = 'reversed', updated_at = now() WHERE id::text = $1`, transferID)
+			if err != nil {
+				return err
+			}
+		}
+		return tx.Commit(ctx)
+	}
+	if status == "successful" && finalStatus == "failed" {
 		return tx.Commit(ctx)
 	}
 
