@@ -62,7 +62,7 @@ func (c *Client) Configured() bool {
 }
 
 func (c *Client) VerifyIdentity(ctx context.Context, identityType verification.IdentityType, number string) (verification.Result, error) {
-	if c.apiKey == "" {
+	if !c.Configured() {
 		return verification.Result{}, ErrNotConfigured
 	}
 	number = strings.TrimSpace(number)
