@@ -16,6 +16,7 @@ tags:
   - name: KYC
   - name: Payments
   - name: Beneficiaries
+  - name: Transfers
 paths:
   /health/live:
     get:
@@ -270,6 +271,60 @@ paths:
           description: Beneficiary disabled
         "404":
           description: Beneficiary not found
+  /api/v1/transfers:
+    post:
+      tags: [Transfers]
+      operationId: createTransfer
+      summary: Disburse funds to a verified beneficiary
+      description: Requires completed BVN or NIN verification and selfie liveness. Funds are reserved in the double-entry ledger before the provider call.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [beneficiary_id, amount_kobo]
+              properties:
+                beneficiary_id:
+                  type: string
+                  format: uuid
+                amount_kobo:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                reason:
+                  type: string
+                  maxLength: 100
+      responses:
+        "201":
+          description: Transfer created and provider status received
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transfer:
+                    $ref: "#/components/schemas/Transfer"
+        "202":
+          description: Provider confirmation is pending; retry with the same Idempotency-Key to retrieve the existing transfer
+        "403":
+          description: KYC is incomplete
+        "409":
+          description: Idempotency-Key reused with different transfer details
+        "422":
+          description: Insufficient wallet balance
+        "503":
+          description: Paystack test provider is not configured
   /api/v1/payments/payins:
     post:
       tags: [Payments]
@@ -465,6 +520,29 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    Transfer:
+      type: object
+      required: [id, reference, beneficiary_id, amount_kobo, currency, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        transfer_code:
+          type: string
+        beneficiary_id:
+          type: string
+          format: uuid
+        amount_kobo:
+          type: integer
+          format: int64
+        currency:
+          type: string
+          const: NGN
+        status:
+          type: string
+          enum: [queued, pending, processing, successful, failed, reversed]
     CreateBeneficiaryRequest:
       type: object
       required: [account_number, bank_code, consent]
