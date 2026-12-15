@@ -21,7 +21,7 @@ func TestVerifyBVNSendsCorrectPayloadAndNormalizesResult(t *testing.T) {
 		}
 		var payload map[string]string
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-			t.Fatalf("decode request: %v", err)
+			t.Errorf("decode request: %v", err)
 		}
 		if payload["number"] != "12345678901" {
 			t.Errorf("BVN payload = %#v", payload)
