@@ -189,3 +189,50 @@ func newPaymentReference() (string, error) {
 	}
 	return "ps_" + hex.EncodeToString(random), nil
 }
+
+type payInHistoryItem struct {
+	ID         string `json:"id"`
+	Reference  string `json:"reference"`
+	AmountKobo int64  `json:"amount_kobo"`
+	Currency   string `json:"currency"`
+	Status     string `json:"status"`
+	CreatedAt  string `json:"created_at"`
+	ReceivedAt string `json:"received_at,omitempty"`
+}
+
+func (h *PayInHandler) List(c *gin.Context) {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+	rows, err := h.db.Query(c.Request.Context(), `
+		SELECT id::text, provider_reference, amount_kobo, currency, status,
+		       to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'),
+		       COALESCE(to_char(received_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'), '')
+		FROM payins
+		WHERE user_id::text = $1
+		ORDER BY created_at DESC
+		LIMIT 100
+	`, userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load pay-in history"})
+		return
+	}
+	defer rows.Close()
+
+	items := make([]payInHistoryItem, 0)
+	for rows.Next() {
+		var item payInHistoryItem
+		if err := rows.Scan(&item.ID, &item.Reference, &item.AmountKobo, &item.Currency,
+			&item.Status, &item.CreatedAt, &item.ReceivedAt); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not read pay-in history"})
+			return
+		}
+		items = append(items, item)
+	}
+	if rows.Err() != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not read pay-in history"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"payins": items})
+}
