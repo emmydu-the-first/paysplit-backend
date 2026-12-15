@@ -72,23 +72,34 @@ func (s *Service) Register(ctx context.Context, email, fullName, password string
 	}
 
 	for _, walletType := range []string{"main", "savings"} {
-		_, err = tx.Exec(ctx, `
+		var walletID string
+		err = tx.QueryRow(ctx, `
 			INSERT INTO wallets (user_id, currency, wallet_type)
 			VALUES ($1::uuid, 'NGN', $2)
-		`, user.ID, walletType)
+			RETURNING id::text
+		`, user.ID, walletType).Scan(&walletID)
 		if err != nil {
 			return User{}, "", fmt.Errorf("create %s wallet: %w", walletType, err)
 		}
 
 		accountCode := "user:" + user.ID + ":wallet:" + walletType + ":NGN"
 		accountName := user.FullName + " " + walletType + " wallet"
-		_, err = tx.Exec(ctx, `
+		var ledgerAccountID string
+		err = tx.QueryRow(ctx, `
 			INSERT INTO ledger_accounts
 				(owner_user_id, account_code, account_name, account_type, normal_balance, currency)
 			VALUES ($1::uuid, $2, $3, 'liability', 'credit', 'NGN')
-		`, user.ID, accountCode, accountName)
+			RETURNING id::text
+		`, user.ID, accountCode, accountName).Scan(&ledgerAccountID)
 		if err != nil {
 			return User{}, "", fmt.Errorf("create %s ledger account: %w", walletType, err)
+		}
+
+		_, err = tx.Exec(ctx, `
+			UPDATE wallets SET ledger_account_id = $1::uuid WHERE id = $2::uuid
+		`, ledgerAccountID, walletID)
+		if err != nil {
+			return User{}, "", fmt.Errorf("link %s wallet to ledger: %w", walletType, err)
 		}
 	}
 
