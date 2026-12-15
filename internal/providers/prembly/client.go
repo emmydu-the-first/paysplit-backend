@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,7 +16,7 @@ import (
 )
 
 var (
-	ErrNotConfigured = errors.New("Prembly sandbox API key is not configured")
+	ErrNotConfigured = verification.ErrProviderNotConfigured
 	ErrInvalidInput  = errors.New("invalid identity verification input")
 )
 
