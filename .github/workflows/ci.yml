@@ -27,8 +27,10 @@ jobs:
           go-version: "1.24.x"
           cache: true
 
-      - name: Download dependencies
-        run: go mod download
+      # The repository may not yet contain go.sum. Tidy resolves and records
+      # the exact module checksums in the runner before test and vet.
+      - name: Resolve and verify dependencies
+        run: go mod tidy
 
       - name: Run tests
         run: go test -race ./...
