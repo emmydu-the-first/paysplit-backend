@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS payins (
     salary_source_id UUID REFERENCES salary_sources(id),
     provider TEXT NOT NULL,
     provider_reference TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
     amount_kobo BIGINT NOT NULL CHECK (amount_kobo > 0),
     currency CHAR(3) NOT NULL DEFAULT 'NGN',
     status TEXT NOT NULL DEFAULT 'pending'
@@ -39,7 +40,8 @@ CREATE TABLE IF NOT EXISTS payins (
     received_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (provider, provider_reference)
+    UNIQUE (provider, provider_reference),
+    UNIQUE (user_id, idempotency_key)
 );
 
 CREATE INDEX IF NOT EXISTS payins_user_created_idx
