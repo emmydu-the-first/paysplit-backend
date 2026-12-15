@@ -129,7 +129,7 @@ func (h *AuthHandler) Me(c *gin.Context) {
 	err := h.db.QueryRow(c.Request.Context(), `
 		SELECT id::text, email, full_name, status
 		FROM users
-		WHERE id = $1::uuid AND status = 'active'
+		WHERE id::text = $1 AND status = 'active'
 	`, userID).Scan(&user.ID, &user.Email, &user.FullName, &user.Status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "account is unavailable"})
