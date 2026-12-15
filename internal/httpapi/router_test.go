@@ -99,3 +99,17 @@ func TestPaystackWebhookUnavailableWithoutDatabase(t *testing.T) {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusServiceUnavailable)
 	}
 }
+
+func TestTransferRouteUnavailableWithoutDatabase(t *testing.T) {
+	router := NewRouter(Dependencies{})
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/transfers", strings.NewReader(`{"beneficiary_id":"00000000-0000-0000-0000-000000000001","amount_kobo":10000}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Idempotency-Key", "transfer-key-123")
+	response := httptest.NewRecorder()
+
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusServiceUnavailable)
+	}
+}
