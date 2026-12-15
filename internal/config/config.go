@@ -4,8 +4,11 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
+
+const developmentJWTSecret = "development-only-change-me-use-at-least-32-characters"
 
 type Config struct {
 	Environment       string
@@ -28,7 +31,7 @@ func Load() (Config, error) {
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		PremblyAPIKey:   os.Getenv("PREMBLY_API_KEY"),
 		PremblyBaseURL:  getEnv("PREMBLY_BASE_URL", "https://api.prembly.com"),
-		JWTSecret:         getEnv("JWT_SECRET", "development-only-change-me-use-at-least-32-characters"),
+		JWTSecret:         getEnv("JWT_SECRET", developmentJWTSecret),
 		JWTIssuer:         getEnv("JWT_ISSUER", "paysplit-api"),
 		JWTAccessTokenTTL: 15 * time.Minute,
 		ReadTimeout:     10 * time.Second,
@@ -59,7 +62,7 @@ func Load() (Config, error) {
 	if cfg.JWTIssuer == "" || len(cfg.JWTSecret) < 32 {
 		return Config{}, fmt.Errorf("JWT_ISSUER is required and JWT_SECRET must contain at least 32 characters")
 	}
-	if cfg.Environment == "production" && os.Getenv("JWT_SECRET") == "" {
+	if cfg.Environment == "production" && (os.Getenv("JWT_SECRET") == "" || cfg.JWTSecret == developmentJWTSecret || strings.Contains(strings.ToLower(cfg.JWTSecret), "replace-this")) {
 		return Config{}, fmt.Errorf("JWT_SECRET must be explicitly configured in production")
 	}
 	return cfg, nil
