@@ -72,6 +72,9 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		api.DELETE("/split-rules/:id", authService.Middleware(), splitHandler.Delete)
 		api.POST("/split-rules/preview", authService.Middleware(), splitHandler.Preview)
 
+		payInHandler := NewPayInHandler(deps.DB, deps.PaymentProvider)
+		api.POST("/payments/payins", authService.Middleware(), payInHandler.Create)
+
 		kycService := kyc.NewService(deps.DB, deps.KYCProvider)
 		kycHandler := NewKYCHandler(kycService)
 		api.POST("/kyc/identity", authService.Middleware(), kycHandler.VerifyIdentity)
@@ -89,6 +92,7 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		api.POST("/kyc/identity", unavailable)
 		api.POST("/kyc/liveness", unavailable)
 		api.GET("/kyc/status", unavailable)
+		api.POST("/payments/payins", unavailable)
 	}
 
 	return router
