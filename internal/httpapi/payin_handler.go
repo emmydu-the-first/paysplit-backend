@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"log"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -158,13 +159,14 @@ func (h *PayInHandler) Create(c *gin.Context) {
 	_, err = h.db.Exec(c.Request.Context(), `
 		UPDATE payins
 		SET provider_metadata = jsonb_build_object(
-			'authorization_url', $2,
-			'access_code', $3
+			'authorization_url', $2::text,
+			'access_code', $3::text
 		),
 		updated_at = now()
 		WHERE id::text = $1
 	`, payInID, result.AuthorizationURL, result.AccessCode)
 	if err != nil {
+		log.Printf("Pay-in session database update failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save payment session"})
 		return
 	}
