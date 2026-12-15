@@ -65,6 +65,8 @@ CREATE TABLE IF NOT EXISTS beneficiaries (
     account_number_encrypted TEXT NOT NULL,
     account_number_last4 CHAR(4) NOT NULL,
     account_name TEXT NOT NULL,
+    consent_obtained BOOLEAN NOT NULL DEFAULT false,
+    consent_recorded_at TIMESTAMPTZ,
     idempotency_key TEXT NOT NULL,
     request_hash TEXT NOT NULL,
     provider_recipient_code TEXT,
