@@ -21,15 +21,17 @@ type PaystackWebhookHandler struct {
 	provider payments.Provider
 }
 
+type paystackWebhookData struct {
+	ID        int64  `json:"id"`
+	Reference string `json:"reference"`
+	Amount    int64  `json:"amount"`
+	Currency  string `json:"currency"`
+	Status    string `json:"status"`
+}
+
 type paystackWebhookEvent struct {
-	Event string `json:"event"`
-	Data  struct {
-		ID        int64  `json:"id"`
-		Reference string `json:"reference"`
-		Amount    int64  `json:"amount"`
-		Currency  string `json:"currency"`
-		Status    string `json:"status"`
-	} `json:"data"`
+	Event string             `json:"event"`
+	Data  paystackWebhookData `json:"data"`
 }
 
 type normalizedWebhookPayload struct {
@@ -155,13 +157,7 @@ func (h *PaystackWebhookHandler) processEvent(ctx context.Context, event paystac
 	}
 }
 
-func (h *PaystackWebhookHandler) processSuccessfulPayIn(ctx context.Context, data struct {
-	ID        int64  `json:"id"`
-	Reference string `json:"reference"`
-	Amount    int64  `json:"amount"`
-	Currency  string `json:"currency"`
-	Status    string `json:"status"`
-}) error {
+func (h *PaystackWebhookHandler) processSuccessfulPayIn(ctx context.Context, data paystackWebhookData) error {
 	tx, err := h.db.Begin(ctx)
 	if err != nil {
 		return err
@@ -188,7 +184,7 @@ func (h *PaystackWebhookHandler) processSuccessfulPayIn(ctx context.Context, dat
 	if status != "pending" && status != "processing" {
 		return tx.Commit(ctx)
 	}
-	if amountKobo != data.Amount || currency != strings.ToUpper(data.Currency) {
+	if amountKobo != data.Amount || currency != strings.ToUpper(data.Currency) || currency != "NGN" {
 		return fmt.Errorf("Paystack pay-in amount or currency mismatch")
 	}
 
@@ -214,9 +210,9 @@ func (h *PaystackWebhookHandler) processSuccessfulPayIn(ctx context.Context, dat
 	err = tx.QueryRow(ctx, `
 		INSERT INTO ledger_transactions
 			(transaction_type, status, currency, reference, description, idempotency_key)
-		VALUES ('salary_payin', 'draft', 'NGN', $1, 'Salary pay-in received', $1)
+		VALUES ('salary_payin', 'draft', $2, $1, 'Salary pay-in received', $1)
 		RETURNING id::text
-	`, ledgerReference).Scan(&ledgerTransactionID)
+	`, ledgerReference, currency).Scan(&ledgerTransactionID)
 	if err != nil {
 		return fmt.Errorf("create pay-in ledger transaction: %w", err)
 	}
