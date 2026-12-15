@@ -65,11 +65,14 @@ CREATE TABLE IF NOT EXISTS beneficiaries (
     account_number_encrypted TEXT NOT NULL,
     account_number_last4 CHAR(4) NOT NULL,
     account_name TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
     provider_recipient_code TEXT,
     status TEXT NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('pending', 'verified', 'disabled')),
+        CHECK (status IN ('pending', 'verified', 'disabled', 'failed')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (user_id, idempotency_key)
 );
 
 CREATE INDEX IF NOT EXISTS beneficiaries_user_idx ON beneficiaries (user_id);
