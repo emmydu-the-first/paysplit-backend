@@ -109,3 +109,12 @@ func TestProviderRequiresAPIKey(t *testing.T) {
 		t.Fatalf("error = %v, want ErrNotConfigured", err)
 	}
 }
+
+func TestConfiguredRequiresSandboxKey(t *testing.T) {
+	if NewClient("", "https://example.invalid", time.Second).Configured() {
+		t.Fatal("provider without an API key must not be configured")
+	}
+	if !NewClient("test_sk_example", "https://example.invalid", time.Second).Configured() {
+		t.Fatal("provider with a sandbox API key should be configured")
+	}
+}
