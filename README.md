@@ -24,6 +24,8 @@ A Go-based fintech backend for automated salary splitting, identity verification
 - Configuration validation and HTTP route unit tests.
 - Authenticated split-rule creation, listing, deletion, and preview endpoints.
 - Prembly sandbox adapter for BVN/NIN verification and selfie liveness, with normalized results and explicit consent recording.
+- Paystack test-mode adapter for pay-ins, bank-account resolution, transfer recipients, transfers, status verification, and raw-body webhook signature verification.
+- Idempotent pay-in initialization and signed webhook handling that posts successful deposits through balanced double-entry ledger entries.
 - Deterministic split calculation using integer kobo, fixed-first allocation, percentage allocation against the post-fixed remainder, stable priority ordering, and largest-remainder rounding when percentage rules total 100%.
 - Initial SQL migrations for KYC, wallets, split rules, pay-ins, transfers, execution cycles, audit logs, and the financial ledger.
 - OpenAPI 3.1 contract for the currently implemented endpoints.
@@ -37,6 +39,13 @@ Authentication, provider integrations, ledger posting services, transfer orchest
 .
 ├── cmd/api/main.go
 ├── internal/
+│   ├── kyc/service.go
+│   ├── providers/
+│   │   ├── payments/provider.go
+│   │   ├── paystack/client.go
+│   │   ├── paystack/client_test.go
+│   │   ├── prembly/client.go
+│   │   └── verification/provider.go
 │   ├── auth/
 │   │   ├── middleware.go
 │   │   ├── service.go
@@ -67,7 +76,7 @@ Authentication, provider integrations, ledger posting services, transfer orchest
 
 - Go 1.24 or later
 - Supabase project (PostgreSQL)
-- Paystack developer account with test keys
+- Paystack developer account with a test secret key (sk_test_...)
 - Prembly developer account with a sandbox secret key (test_sk_...)
 
 ## Local setup
@@ -115,6 +124,8 @@ The API listens on port 8080 by default.
 - POST /api/v1/split-rules - create a fixed or percentage rule.
 - DELETE /api/v1/split-rules/{id} - delete a rule.
 - POST /api/v1/split-rules/preview - preview active rules against a gross amount in kobo.
+- POST /api/v1/payments/payins - initialize a Paystack test-mode pay-in; include an Idempotency-Key header.
+- POST /webhooks/paystack - receive signed Paystack webhook events; this endpoint is public and verifies the raw-body HMAC signature.
 - POST /api/v1/kyc/identity - verify a BVN or NIN; request consent is required.
 - POST /api/v1/kyc/liveness - check a selfie image; request consent is required.
 - GET /api/v1/kyc/status - report identity, liveness, and overall KYC completion.
@@ -132,6 +143,10 @@ Passwords are hashed with bcrypt. Access tokens are signed with HS256 and expire
 See .env.example for the environment variable template.
 
 Never commit .env, provider secrets, database passwords, private keys, or production credentials.
+
+## Paystack sandbox notes
+
+Pay-in initialization is wired to the test API. The webhook handler verifies the raw body signature before accepting events and credits the main wallet only through a balanced ledger transaction. Paystack's test documentation describes test transfers using test bank details; however, Paystack also documents that transfer access is restricted to registered businesses. We will verify transfer access against the connected sandbox account before treating disbursements as complete.
 
 ## Split calculation policy
 
