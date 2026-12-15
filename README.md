@@ -22,11 +22,12 @@ A Go-based fintech backend for automated salary splitting, identity verification
 - Gin router with liveness and database-readiness endpoints.
 - PostgreSQL connection pool using pgx.
 - Configuration validation and HTTP route unit tests.
+- Deterministic split calculation using integer kobo, fixed-first allocation, percentage allocation against the post-fixed remainder, stable priority ordering, and largest-remainder rounding when percentage rules total 100%.
 - Initial SQL migrations for KYC, wallets, split rules, pay-ins, transfers, execution cycles, audit logs, and the financial ledger.
 - OpenAPI 3.1 contract for the currently implemented endpoints.
 - GitHub Actions CI running race-enabled tests and static analysis.
 
-Authentication, KYC, the split engine, immutable ledger, transfers, webhooks, and scheduler are planned next.
+Authentication, provider integrations, ledger posting services, transfer orchestration, webhook processing, and scheduler are the next implementation milestones.
 
 ## Project structure
 
@@ -34,6 +35,9 @@ Authentication, KYC, the split engine, immutable ledger, transfers, webhooks, an
 .
 ├── cmd/api/main.go
 ├── internal/
+│   └── split/
+│       ├── engine.go
+│       └── engine_test.go
 │   ├── config/
 │   │   ├── config.go
 │   │   └── config_test.go
@@ -101,9 +105,18 @@ See .env.example for the environment variable template.
 
 Never commit .env, provider secrets, database passwords, private keys, or production credentials.
 
+## Split calculation policy
+
+- All money values are integer kobo; floating-point arithmetic is not used.
+- Fixed rules are summed and allocated first.
+- Percentage rules are calculated against the amount remaining after fixed allocations.
+- Rules are returned in ascending priority order; ties are resolved by rule ID.
+- Percentage totals above 100% and fixed allocations above the available amount are rejected.
+- If percentage rules total exactly 100%, leftover kobo from rounding is distributed using the largest-remainder method. If they total less than 100%, the unallocated remainder stays in the main wallet.
+
 ## Financial correctness principles
 
-PaySplit will use integer minor units (kobo for NGN), explicit currency codes, deterministic split ordering, idempotent payment operations, and a balanced double-entry ledger. Ledger entries will be immutable; balances will be derived from ledger activity rather than independently edited balance fields.
+The database schema uses explicit currency codes, idempotency records, and a double-entry ledger. A ledger transaction cannot be posted unless its debit and credit totals balance and its entries use matching currencies. Posted ledger transactions and their entries are immutable; corrections must use a separate reversal transaction. Wallet balances will be derived from ledger activity rather than independently edited balance fields.
 
 ## Security
 
