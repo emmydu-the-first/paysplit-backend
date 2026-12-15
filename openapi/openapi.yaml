@@ -15,6 +15,7 @@ tags:
   - name: Split Rules
   - name: KYC
   - name: Payments
+  - name: Beneficiaries
 paths:
   /health/live:
     get:
@@ -193,6 +194,82 @@ paths:
           description: Split rule deleted
         "404":
           description: Split rule not found
+  /api/v1/beneficiaries:
+    get:
+      tags: [Beneficiaries]
+      operationId: listBeneficiaries
+      summary: List the authenticated user's saved beneficiaries
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Beneficiary list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  beneficiaries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Beneficiary"
+    post:
+      tags: [Beneficiaries]
+      operationId: createBeneficiary
+      summary: Verify a Nigerian bank account and save it as a transfer recipient
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBeneficiaryRequest"
+      responses:
+        "201":
+          description: Beneficiary verified and saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  beneficiary:
+                    $ref: "#/components/schemas/Beneficiary"
+        "200":
+          description: Existing beneficiary returned for the same idempotency key
+        "400":
+          description: Invalid bank details or missing consent
+        "502":
+          description: Bank verification or recipient creation failed
+        "503":
+          description: Provider or encryption key is not configured
+  /api/v1/beneficiaries/{id}:
+    delete:
+      tags: [Beneficiaries]
+      operationId: disableBeneficiary
+      summary: Disable a beneficiary and deactivate its split rules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Beneficiary disabled
+        "404":
+          description: Beneficiary not found
   /api/v1/payments/payins:
     post:
       tags: [Payments]
@@ -388,6 +465,40 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    CreateBeneficiaryRequest:
+      type: object
+      required: [account_number, bank_code, consent]
+      properties:
+        account_number:
+          type: string
+          pattern: "^\\d{10}$"
+          writeOnly: true
+        bank_code:
+          type: string
+          pattern: "^\\d{3}$"
+        bank_name:
+          type: string
+        consent:
+          type: boolean
+          const: true
+    Beneficiary:
+      type: object
+      required: [id, bank_code, account_number_last4, account_name, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        bank_code:
+          type: string
+        bank_name:
+          type: string
+        account_number_last4:
+          type: string
+        account_name:
+          type: string
+        status:
+          type: string
+          enum: [pending, verified, disabled, failed]
     PayIn:
       type: object
       required: [id, reference, amount_kobo, currency, status, authorization_url]
