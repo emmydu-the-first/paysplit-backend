@@ -1,0 +1,50 @@
+package config
+
+import (
+	"testing"
+	"time"
+)
+
+func TestLoadDefaults(t *testing.T) {
+	t.Setenv("APP_ENV", "")
+	t.Setenv("APP_PORT", "")
+	t.Setenv("DATABASE_URL", "")
+	t.Setenv("APP_READ_TIMEOUT", "")
+	t.Setenv("APP_WRITE_TIMEOUT", "")
+	t.Setenv("APP_SHUTDOWN_TIMEOUT", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Environment != "development" || cfg.Port != "8080" {
+		t.Fatalf("unexpected defaults: environment=%q port=%q", cfg.Environment, cfg.Port)
+	}
+	if cfg.ReadTimeout != 10*time.Second {
+		t.Fatalf("ReadTimeout = %v, want 10s", cfg.ReadTimeout)
+	}
+}
+
+func TestLoadRejectsInvalidEnvironment(t *testing.T) {
+	t.Setenv("APP_ENV", "staging")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected invalid APP_ENV to fail")
+	}
+}
+
+func TestLoadRejectsInvalidDuration(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("APP_READ_TIMEOUT", "not-a-duration")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected invalid duration to fail")
+	}
+}
+
+func TestLoadRejectsInvalidPort(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("APP_READ_TIMEOUT", "")
+	t.Setenv("APP_PORT", "70000")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected invalid port to fail")
+	}
+}
