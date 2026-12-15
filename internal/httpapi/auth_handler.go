@@ -36,6 +36,10 @@ func NewAuthHandler(service *auth.Service, db *pgxpool.Pool, tokenTTL time.Durat
 }
 
 func (h *AuthHandler) Register(c *gin.Context) {
+	if h.service == nil || h.db == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "authentication service is not configured"})
+		return
+	}
 	var request registerRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "email, full_name, and password are required"})
@@ -76,6 +80,10 @@ func (h *AuthHandler) Register(c *gin.Context) {
 }
 
 func (h *AuthHandler) Login(c *gin.Context) {
+	if h.service == nil || h.db == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "authentication service is not configured"})
+		return
+	}
 	var request loginRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "email and password are required"})
@@ -108,6 +116,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 }
 
 func (h *AuthHandler) Me(c *gin.Context) {
+	if h.db == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "database is not configured"})
+		return
+	}
 	userID, ok := c.Get(auth.ContextUserID)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
