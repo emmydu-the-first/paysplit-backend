@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/emmydu-the-first/paysplit-backend/internal/auth"
@@ -273,4 +272,3 @@ func currentUserID(c *gin.Context) (string, bool) {
 	return userID, true
 }
 
-var _ = pgx.ErrNoRows
