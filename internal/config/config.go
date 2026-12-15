@@ -11,6 +11,8 @@ type Config struct {
 	Environment       string
 	Port              string
 	DatabaseURL       string
+	PremblyAPIKey     string
+	PremblyBaseURL    string
 	JWTSecret         string
 	JWTIssuer         string
 	JWTAccessTokenTTL time.Duration
@@ -24,6 +26,8 @@ func Load() (Config, error) {
 		Environment:     getEnv("APP_ENV", "development"),
 		Port:            getEnv("APP_PORT", "8080"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
+		PremblyAPIKey:   os.Getenv("PREMBLY_API_KEY"),
+		PremblyBaseURL:  getEnv("PREMBLY_BASE_URL", "https://api.prembly.com"),
 		JWTSecret:         getEnv("JWT_SECRET", "development-only-change-me-use-at-least-32-characters"),
 		JWTIssuer:         getEnv("JWT_ISSUER", "paysplit-api"),
 		JWTAccessTokenTTL: 15 * time.Minute,
