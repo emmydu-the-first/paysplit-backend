@@ -93,6 +93,14 @@ Authentication, provider integrations, ledger posting services, transfer orchest
 
 The API listens on port 8080 by default.
 
+## Authentication endpoints
+
+- POST /api/v1/auth/register - create an account, main wallet, savings wallet, and associated ledger accounts.
+- POST /api/v1/auth/login - verify credentials and issue a JWT access token.
+- GET /api/v1/auth/me - return the authenticated user. Send the token as `Authorization: Bearer <token>`.
+
+Passwords are hashed with bcrypt. Access tokens are signed with HS256 and expire after the configured JWT_ACCESS_TOKEN_TTL. Production must set its own JWT_SECRET (at least 32 characters); never use the development fallback in production.
+
 ## Health endpoints
 
 - GET /health/live - confirms that the process is running.
