@@ -21,6 +21,19 @@ import (
 
 var ErrNotConfigured = errors.New("Paystack test secret key is not configured")
 
+type APIError struct {
+	StatusCode int
+	Message    string
+}
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("Paystack API rejected request (HTTP %d): %s", e.StatusCode, e.Message)
+}
+
+func (e *APIError) Definitive() bool {
+	return true
+}
+
 type Client struct {
 	secretKey  string
 	baseURL    string
@@ -287,14 +300,16 @@ func (c *Client) request(ctx context.Context, method, path string, query url.Val
 		return fmt.Errorf("read Paystack response: %w", err)
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return fmt.Errorf("Paystack returned HTTP %d", response.StatusCode)
+		var failed envelope
+		_ = json.Unmarshal(responseBody, &failed)
+		return &APIError{StatusCode: response.StatusCode, Message: failed.Message}
 	}
 	var result envelope
 	if err := json.Unmarshal(responseBody, &result); err != nil {
 		return fmt.Errorf("decode Paystack response: %w", err)
 	}
 	if !result.Status {
-		return fmt.Errorf("Paystack request failed: %s", result.Message)
+		return &APIError{StatusCode: response.StatusCode, Message: result.Message}
 	}
 	if output != nil && len(result.Data) > 0 {
 		if err := json.Unmarshal(result.Data, output); err != nil {
