@@ -8,6 +8,7 @@ import (
 var (
 	ErrInvalidIdentityType = errors.New("identity type must be bvn or nin")
 	ErrProviderNotConfigured = errors.New("verification provider is not configured")
+	ErrInvalidInput = errors.New("invalid identity verification input")
 )
 
 type IdentityType string
