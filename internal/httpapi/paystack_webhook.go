@@ -100,7 +100,7 @@ func (h *PaystackWebhookHandler) Handle(c *gin.Context) {
 	if processErr != nil {
 		_, _ = h.db.Exec(c.Request.Context(), `
 			UPDATE webhook_events
-			SET processing_status = 'failed', last_error = $2
+			SET processing_status = 'failed', processing_started_at = NULL, last_error = $2
 			WHERE id::text = $1
 		`, eventID, "event_processing_failed")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "webhook event processing failed"})
@@ -108,7 +108,7 @@ func (h *PaystackWebhookHandler) Handle(c *gin.Context) {
 	}
 	_, err = h.db.Exec(c.Request.Context(), `
 		UPDATE webhook_events
-		SET processing_status = $2, processed_at = now(), last_error = NULL
+		SET processing_status = $2, processing_started_at = NULL, processed_at = now(), last_error = NULL
 		WHERE id::text = $1
 	`, eventID, status)
 	if err != nil {
@@ -122,13 +122,16 @@ func (h *PaystackWebhookHandler) beginEvent(ctx context.Context, providerEventID
 	var eventID string
 	err := h.db.QueryRow(ctx, `
 		INSERT INTO webhook_events
-			(provider, provider_event_id, event_type, payload, signature_valid, processing_status, attempts)
-		VALUES ('paystack', $1, $2, $3::jsonb, true, 'processing', 1)
+			(provider, provider_event_id, event_type, payload, signature_valid, processing_status, attempts, processing_started_at)
+		VALUES ('paystack', $1, $2, $3::jsonb, true, 'processing', 1, now())
 		ON CONFLICT (provider, provider_event_id) DO UPDATE
 		SET processing_status = 'processing',
 		    attempts = webhook_events.attempts + 1,
+		    processing_started_at = now(),
 		    last_error = NULL
 		WHERE webhook_events.processing_status IN ('received', 'failed')
+		   OR (webhook_events.processing_status = 'processing'
+		       AND webhook_events.processing_started_at < now() - interval '5 minutes')
 		RETURNING id::text
 	`, providerEventID, eventType, string(payload)).Scan(&eventID)
 	if errors.Is(err, pgx.ErrNoRows) {
