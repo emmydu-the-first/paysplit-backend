@@ -89,10 +89,12 @@ CREATE TABLE IF NOT EXISTS split_rules (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (
         (amount_type = 'fixed'
+            AND fixed_amount_kobo IS NOT NULL
             AND fixed_amount_kobo > 0
             AND percentage_basis_points IS NULL)
         OR
         (amount_type = 'percentage'
+            AND percentage_basis_points IS NOT NULL
             AND percentage_basis_points BETWEEN 1 AND 10000
             AND fixed_amount_kobo IS NULL)
     ),
@@ -191,12 +193,16 @@ CREATE INDEX IF NOT EXISTS webhook_events_status_received_idx
 -- Posted ledger entries are immutable. Corrections must be made with a
 -- separate reversing transaction rather than editing historical entries.
 CREATE OR REPLACE FUNCTION prevent_posted_ledger_entry_mutation()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER AS $
 DECLARE
     current_status TEXT;
     target_transaction_id UUID;
 BEGIN
-    target_transaction_id := COALESCE(OLD.transaction_id, NEW.transaction_id);
+    IF TG_OP = 'DELETE' THEN
+        target_transaction_id := OLD.transaction_id;
+    ELSE
+        target_transaction_id := NEW.transaction_id;
+    END IF;
 
     SELECT status INTO current_status
     FROM ledger_transactions
@@ -211,9 +217,50 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS ledger_entries_immutable ON ledger_entries;
 CREATE TRIGGER ledger_entries_immutable
-    BEFORE UPDATE OR DELETE ON ledger_entries
+    BEFORE INSERT OR UPDATE OR DELETE ON ledger_entries
     FOR EACH ROW EXECUTE FUNCTION prevent_posted_ledger_entry_mutation();
+
+-- A ledger transaction can only be posted when it has at least two entries
+-- and total debits equal total credits in its currency.
+CREATE OR REPLACE FUNCTION validate_ledger_transaction_posting()
+RETURNS TRIGGER AS $
+DECLARE
+    entry_count BIGINT;
+    debit_total NUMERIC;
+    credit_total NUMERIC;
+    currency_mismatch_count BIGINT;
+BEGIN
+    IF NEW.status = 'posted' AND OLD.status <> 'posted' THEN
+        SELECT
+            COUNT(*),
+            COALESCE(SUM(amount_kobo) FILTER (WHERE direction = 'debit'), 0),
+            COALESCE(SUM(amount_kobo) FILTER (WHERE direction = 'credit'), 0),
+            COUNT(*) FILTER (WHERE account.currency <> NEW.currency)
+        INTO entry_count, debit_total, credit_total, currency_mismatch_count
+        FROM ledger_entries AS entry
+        JOIN ledger_accounts AS account ON account.id = entry.account_id
+        WHERE entry.transaction_id = NEW.id;
+
+        IF entry_count < 2 THEN
+            RAISE EXCEPTION 'a ledger transaction requires at least two entries';
+        END IF;
+        IF debit_total <> credit_total THEN
+            RAISE EXCEPTION 'ledger transaction is not balanced: debits %, credits %', debit_total, credit_total;
+        END IF;
+        IF currency_mismatch_count > 0 THEN
+            RAISE EXCEPTION 'ledger entry account currency must match transaction currency';
+        END IF;
+        NEW.posted_at := COALESCE(NEW.posted_at, now());
+    END IF;
+    RETURN NEW;
+END;
+$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS ledger_transaction_must_balance ON ledger_transactions;
+CREATE TRIGGER ledger_transaction_must_balance
+    BEFORE UPDATE OF status ON ledger_transactions
+    FOR EACH ROW EXECUTE FUNCTION validate_ledger_transaction_posting();
