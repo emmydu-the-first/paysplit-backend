@@ -14,6 +14,7 @@ tags:
   - name: Authentication
   - name: Split Rules
   - name: KYC
+  - name: Payments
 paths:
   /health/live:
     get:
@@ -192,6 +193,84 @@ paths:
           description: Split rule deleted
         "404":
           description: Split rule not found
+  /api/v1/payments/payins:
+    post:
+      tags: [Payments]
+      operationId: initializePayIn
+      summary: Initialize a Paystack test-mode pay-in
+      description: All amounts are integer kobo. An Idempotency-Key is required to prevent duplicate checkout sessions.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount_kobo]
+              properties:
+                amount_kobo:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                currency:
+                  type: string
+                  enum: [NGN]
+      responses:
+        "201":
+          description: Pay-in checkout session created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payin:
+                    $ref: "#/components/schemas/PayIn"
+        "200":
+          description: Existing pay-in returned for the same idempotency key
+        "400":
+          description: Invalid amount or idempotency key
+        "503":
+          description: Paystack test provider is not configured
+  /webhooks/paystack:
+    post:
+      tags: [Payments]
+      operationId: receivePaystackWebhook
+      summary: Receive and verify Paystack webhook events
+      description: The raw request body is verified with the x-paystack-signature HMAC-SHA512 header before processing.
+      parameters:
+        - name: x-paystack-signature
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event, data]
+              properties:
+                event:
+                  type: string
+                data:
+                  type: object
+      responses:
+        "200":
+          description: Event processed, ignored, or identified as a duplicate
+        "401":
+          description: Invalid webhook signature
+        "503":
+          description: Paystack webhook is not configured
   /api/v1/kyc/identity:
     post:
       tags: [KYC]
@@ -309,6 +388,29 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    PayIn:
+      type: object
+      required: [id, reference, amount_kobo, currency, status, authorization_url]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        amount_kobo:
+          type: integer
+          format: int64
+        currency:
+          type: string
+          const: NGN
+        status:
+          type: string
+          enum: [pending, successful, failed]
+        authorization_url:
+          type: string
+          format: uri
+        access_code:
+          type: string
     KYCIdentityRequest:
       type: object
       required: [identity_type, number, consent]
