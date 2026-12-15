@@ -27,7 +27,7 @@ jobs:
         run: go mod tidy
 
       - name: Run tests
-        run: go test -race -cover ./...
+        run: go test -race -coverprofile=coverage.out ./...\n\n      - name: Summarize coverage\n        run: go tool cover -func=coverage.out
 
       - name: Run static analysis
         run: go vet ./...
