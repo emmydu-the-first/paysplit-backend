@@ -184,7 +184,7 @@ func (h *PaystackWebhookHandler) processSuccessfulPayIn(ctx context.Context, dat
 	if status == "successful" {
 		return tx.Commit(ctx)
 	}
-	if status != "pending" && status != "processing" {
+	if status != "pending" && status != "processing" && status != "failed" {
 		return tx.Commit(ctx)
 	}
 	if amountKobo != data.Amount || currency != strings.ToUpper(data.Currency) || currency != "NGN" {
