@@ -120,7 +120,7 @@ func (h *SplitHandler) Create(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "percentage rules require percentage_basis_points from 1 to 10000 only"})
 			return
 		}
-		percentageBasisPoints = *request.PercentageBasisPoints
+		percentageBasisPoints = int32(*request.PercentageBasisPoints)
 	default:
 		c.JSON(http.StatusBadRequest, gin.H{"error": "amount_type must be fixed or percentage"})
 		return
