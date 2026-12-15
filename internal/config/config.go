@@ -11,20 +11,20 @@ import (
 const developmentJWTSecret = "development-only-change-me-use-at-least-32-characters"
 
 type Config struct {
-	Environment       string
-	Port              string
-	DatabaseURL       string
-	PremblyAPIKey     string
-	PremblyBaseURL    string
-	PaystackSecretKey string
-	PaystackBaseURL   string
+	Environment               string
+	Port                      string
+	DatabaseURL               string
+	PremblyAPIKey             string
+	PremblyBaseURL            string
+	PaystackSecretKey         string
+	PaystackBaseURL           string
 	BeneficiaryEncryptionKey string
-	JWTSecret         string
-	JWTIssuer         string
-	JWTAccessTokenTTL time.Duration
-	ReadTimeout       time.Duration
-	WriteTimeout      time.Duration
-	ShutdownTimeout   time.Duration
+	JWTSecret                 string
+	JWTIssuer                 string
+	JWTAccessTokenTTL         time.Duration
+	ReadTimeout               time.Duration
+	WriteTimeout              time.Duration
+	ShutdownTimeout           time.Duration
 }
 
 func Load() (Config, error) {
