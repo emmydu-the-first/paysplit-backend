@@ -7,7 +7,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/emmydu-the-first/paysplit-backend/internal/auth"
 	"github.com/emmydu-the-first/paysplit-backend/internal/kyc"
 	"github.com/emmydu-the-first/paysplit-backend/internal/providers/verification"
 )
@@ -110,4 +109,3 @@ func (h *KYCHandler) Status(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"kyc": status})
 }
 
-var _ = auth.ContextUserID
