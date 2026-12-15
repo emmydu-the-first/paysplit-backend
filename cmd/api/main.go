@@ -46,7 +46,12 @@ func main() {
 
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.NewRouter(pool),
+		Handler: httpapi.NewRouter(httpapi.Dependencies{
+			DB: pool,
+			JWTSecret: cfg.JWTSecret,
+			JWTIssuer: cfg.JWTIssuer,
+			JWTAccessTokenTTL: cfg.JWTAccessTokenTTL,
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       cfg.ReadTimeout,
 		WriteTimeout:      cfg.WriteTimeout,
