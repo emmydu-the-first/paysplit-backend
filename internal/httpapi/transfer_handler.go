@@ -419,3 +419,53 @@ func reverseTransferFunds(ctx context.Context, db *pgxpool.Pool, transferID, fin
 	return tx.Commit(ctx)
 }
 
+
+type transferHistoryItem struct {
+	ID            string `json:"id"`
+	Reference     string `json:"reference"`
+	TransferCode  string `json:"transfer_code,omitempty"`
+	BeneficiaryID string `json:"beneficiary_id"`
+	AmountKobo    int64  `json:"amount_kobo"`
+	Currency      string `json:"currency"`
+	Status        string `json:"status"`
+	CreatedAt     string `json:"created_at"`
+	CompletedAt   string `json:"completed_at,omitempty"`
+}
+
+func (h *TransferHandler) List(c *gin.Context) {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+	rows, err := h.db.Query(c.Request.Context(), `
+		SELECT id::text, provider_reference, COALESCE(provider_transfer_code, ''),
+		       beneficiary_id::text, amount_kobo, currency, status,
+		       to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'),
+		       COALESCE(to_char(completed_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'), '')
+		FROM transfers
+		WHERE user_id::text = $1
+		ORDER BY created_at DESC
+		LIMIT 100
+	`, userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load transfer history"})
+		return
+	}
+	defer rows.Close()
+
+	items := make([]transferHistoryItem, 0)
+	for rows.Next() {
+		var item transferHistoryItem
+		if err := rows.Scan(&item.ID, &item.Reference, &item.TransferCode, &item.BeneficiaryID,
+			&item.AmountKobo, &item.Currency, &item.Status, &item.CreatedAt, &item.CompletedAt); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not read transfer history"})
+			return
+		}
+		items = append(items, item)
+	}
+	if rows.Err() != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not read transfer history"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"transfers": items})
+}
