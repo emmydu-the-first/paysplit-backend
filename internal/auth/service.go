@@ -65,7 +65,7 @@ func (s *Service) Register(ctx context.Context, email, fullName, password string
 	)
 	if err != nil {
 		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "users_email_unique" {
 			return User{}, "", ErrEmailExists
 		}
 		return User{}, "", fmt.Errorf("create user: %w", err)
@@ -75,7 +75,7 @@ func (s *Service) Register(ctx context.Context, email, fullName, password string
 		var walletID string
 		err = tx.QueryRow(ctx, `
 			INSERT INTO wallets (user_id, currency, wallet_type)
-			VALUES ($1::uuid, 'NGN', $2)
+			VALUES ($1::text::uuid, 'NGN', $2)
 			RETURNING id::text
 		`, user.ID, walletType).Scan(&walletID)
 		if err != nil {
@@ -96,7 +96,7 @@ func (s *Service) Register(ctx context.Context, email, fullName, password string
 		}
 
 		_, err = tx.Exec(ctx, `
-			UPDATE wallets SET ledger_account_id = $1::uuid WHERE id = $2::uuid
+			UPDATE wallets SET ledger_account_id = $1::uuid WHERE id = $2::text::uuid
 		`, ledgerAccountID, walletID)
 		if err != nil {
 			return User{}, "", fmt.Errorf("link %s wallet to ledger: %w", walletType, err)
