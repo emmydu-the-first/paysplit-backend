@@ -293,6 +293,10 @@ func (h *PaystackWebhookHandler) processTransferEvent(ctx context.Context, data 
 		return err
 	}
 
+	if amountKobo != data.Amount || currency != strings.ToUpper(data.Currency) {
+		return fmt.Errorf("Paystack transfer amount or currency mismatch")
+	}
+
 	if finalStatus == "successful" {
 		if currentStatus == "failed" || currentStatus == "reversed" {
 			return tx.Commit(ctx)
@@ -310,8 +314,11 @@ func (h *PaystackWebhookHandler) processTransferEvent(ctx context.Context, data 
 		return tx.Commit(ctx)
 	}
 
-	if currentStatus == "failed" || currentStatus == "reversed" {
-		if currentStatus != finalStatus {
+	if currentStatus == "reversed" {
+		return tx.Commit(ctx)
+	}
+	if currentStatus == "failed" {
+		if finalStatus == "reversed" {
 			_, err = tx.Exec(ctx, `
 				UPDATE transfers SET status = $2, updated_at = now()
 				WHERE id::text = $1
