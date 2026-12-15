@@ -171,8 +171,9 @@ func (h *BeneficiaryHandler) Create(c *gin.Context) {
 	err = tx.QueryRow(c.Request.Context(), `
 		INSERT INTO beneficiaries
 			(user_id, bank_code, bank_name, account_number_encrypted,
-			 account_number_last4, account_name, idempotency_key, request_hash, status)
-		VALUES ($1::text::uuid, $2, NULLIF($3, ''), $4, $5, 'Pending verification', $6, $7, 'pending')
+			 account_number_last4, account_name, consent_obtained, consent_recorded_at,
+			 idempotency_key, request_hash, status)
+		VALUES ($1::text::uuid, $2, NULLIF($3, ''), $4, $5, 'Pending verification', true, now(), $6, $7, 'pending')
 		RETURNING id::text
 	`, userID, bankCode, bankName, encryptedAccount, accountNumber[len(accountNumber)-4:], idempotencyKey, fingerprint).Scan(&beneficiaryID)
 	if err != nil {
