@@ -5,7 +5,10 @@ import (
 	"errors"
 )
 
-var ErrInvalidIdentityType = errors.New("identity type must be bvn or nin")
+var (
+	ErrInvalidIdentityType = errors.New("identity type must be bvn or nin")
+	ErrProviderNotConfigured = errors.New("verification provider is not configured")
+)
 
 type IdentityType string
 
