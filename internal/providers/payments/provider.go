@@ -50,3 +50,8 @@ type Provider interface {
 	VerifyTransaction(ctx context.Context, reference string) (string, error)
 	VerifyWebhookSignature(rawBody []byte, signature string) bool
 }
+
+type DefinitiveError interface {
+	error
+	Definitive() bool
+}
