@@ -2,6 +2,7 @@ package kyc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -9,6 +10,8 @@ import (
 
 	"github.com/emmydu-the-first/paysplit-backend/internal/providers/verification"
 )
+
+var ErrConsentRequired = errors.New("user consent is required for KYC verification")
 
 type Verification struct {
 	ID             string  `json:"id"`
@@ -34,7 +37,10 @@ func NewService(db *pgxpool.Pool, provider verification.Provider) *Service {
 	return &Service{db: db, provider: provider}
 }
 
-func (s *Service) VerifyIdentity(ctx context.Context, userID string, identityType verification.IdentityType, number string) (Verification, error) {
+func (s *Service) VerifyIdentity(ctx context.Context, userID string, identityType verification.IdentityType, number string, consent bool) (Verification, error) {
+	if !consent {
+		return Verification{}, ErrConsentRequired
+	}
 	if s.provider == nil {
 		return Verification{}, verification.ErrProviderNotConfigured
 	}
@@ -65,7 +71,10 @@ func (s *Service) VerifyIdentity(ctx context.Context, userID string, identityTyp
 	return record, nil
 }
 
-func (s *Service) CheckLiveness(ctx context.Context, userID, image string) (Verification, error) {
+func (s *Service) CheckLiveness(ctx context.Context, userID, image string, consent bool) (Verification, error) {
+	if !consent {
+		return Verification{}, ErrConsentRequired
+	}
 	if s.provider == nil {
 		return Verification{}, verification.ErrProviderNotConfigured
 	}
@@ -121,8 +130,9 @@ func (s *Service) IsComplete(ctx context.Context, userID string) (bool, error) {
 func (s *Service) createRecord(ctx context.Context, userID, verificationType string) (Verification, error) {
 	var record Verification
 	err := s.db.QueryRow(ctx, `
-		INSERT INTO kyc_verifications (user_id, provider, verification_type, status, submitted_at)
-		VALUES ($1::text::uuid, 'prembly', $2, 'processing', now())
+		INSERT INTO kyc_verifications
+			(user_id, provider, verification_type, status, consent_obtained, consent_recorded_at, submitted_at)
+		VALUES ($1::text::uuid, 'prembly', $2, 'processing', true, now(), now())
 		RETURNING id::text, verification_type, status, provider
 	`, userID, verificationType).Scan(&record.ID, &record.Type, &record.Status, &record.Provider)
 	if err != nil {
