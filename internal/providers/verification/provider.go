@@ -1,6 +1,11 @@
 package verification
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+var ErrInvalidIdentityType = errors.New("identity type must be bvn or nin")
 
 type IdentityType string
 
