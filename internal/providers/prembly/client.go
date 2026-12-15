@@ -57,6 +57,10 @@ func NewClient(apiKey, baseURL string, timeout time.Duration) *Client {
 	}
 }
 
+func (c *Client) Configured() bool {
+	return c.apiKey != ""
+}
+
 func (c *Client) VerifyIdentity(ctx context.Context, identityType verification.IdentityType, number string) (verification.Result, error) {
 	if c.apiKey == "" {
 		return verification.Result{}, ErrNotConfigured
